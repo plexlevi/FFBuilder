@@ -9,7 +9,7 @@ import threading
 
 from pathlib import Path
 
-from PySide6.QtCore import QFile, QThread, Signal
+from PySide6.QtCore import QFile, QThread, QTimer, Signal
 from PySide6.QtUiTools import QUiLoader
 from PySide6.QtWidgets import (
     QDialog,
@@ -106,6 +106,8 @@ class FFmpegInstallerDialog(QDialog):
         self._close_buttons = w.findChild(QDialogButtonBox, "closeButtons")
         self._close_buttons.rejected.connect(self.reject)
         self._close_buttons.accepted.connect(self.accept)
+        # Installation starts automatically when the dialog opens.
+        self.start_button.setVisible(False)
 
     def _log(self, message: str) -> None:
         self.log_text.appendPlainText(message)
@@ -151,11 +153,17 @@ class FFmpegInstallerDialog(QDialog):
         if result.get("ffmpeg") and result.get("ffprobe"):
             self._log(trs("Installation successful."))
             QMessageBox.information(self, "FFmpeg", trs("FFmpeg installation was successful."))
+            # Close the installer dialog automatically after the OK button.
+            self.accept()
         else:
             self._log(trs("Installation failed: {var}").replace("{var}", str(result.get("error", trs("unknown error")))))
             QMessageBox.warning(self, "FFmpeg", trs("Installation failed."))
+            # Allow retrying after a failed install.
+            self.start_button.setVisible(True)
+            self.start_button.setEnabled(True)
 
     def _run_install(self) -> None:
+        self.start_button.setVisible(False)
         self.start_button.setEnabled(False)
         self._close_buttons.setEnabled(False)
         self.progress.setVisible(True)
@@ -178,5 +186,7 @@ class FFmpegInstallerDialog(QDialog):
 
 def run_ffmpeg_installer_dialog(parent=None) -> dict:
     dlg = FFmpegInstallerDialog(parent=parent)
+    # Auto-start the installation as soon as the dialog is shown.
+    QTimer.singleShot(0, dlg._run_install)
     dlg.exec()
     return dlg.result_data
