@@ -14,7 +14,7 @@ In short: you do not have to type long command lines every time. You can work wi
 - [Typical Workflow](#typical-workflow)
 - [Quick Start (Developer Run)](#quick-start-developer-run)
 - [Command Line Options](#command-line-options)
-- [Building The macOS App](#building-the-macos-app)
+- [Building The App](#building-the-app)
 - [Planned](#planned)
 
 ## Features
@@ -117,14 +117,34 @@ Requirements: Python 3.10+ and PySide6 (see `requirements.txt`).
 | `--log-level LEVEL` | Logging level: `DEBUG`, `INFO`, `WARNING`, `ERROR` (default: `WARNING`) |
 | `--fake-version VER` | Pretend the app is this version for the update check |
 
-## Building The macOS App
+## Building The App
+
+### macOS
 
 ```bash
 cd FFBuilder
-RELEASE_AUTOMATION=off VERSION=1.4.0 bash installers/build_macos.sh
+RELEASE_AUTOMATION=off VERSION=1.5.0 bash installers/build_macos.sh
 ```
 
-The result is `dist/FFBuilder.app` and `dist/FFBuilder-1.4.0-macos.dmg`. A Windows build script is also available at `installers/build_windows.bat`.
+The result is `dist/FFBuilder.app` and `dist/FFBuilder-1.5.0-macos.dmg`.
+
+### Windows
+
+Requirements: Python 3.10+ and [Inno Setup 6](https://jrsoftware.org/isdl.php). The build script tries to install Inno Setup automatically via `winget` / `choco` if `ISCC.exe` is not found, otherwise it prints the download link.
+
+From `cmd.exe` (or by double-clicking `build_windows.bat`):
+
+```bat
+cd FFBuilder
+installers\build_windows.bat
+```
+
+The script reads the version from `app/shared/version.py` (or the `VERSION` environment variable), installs the Python dependencies and PyInstaller, builds the application with its icon and version info, then compiles the Inno Setup installer:
+
+- `dist\FFBuilder\FFBuilder.exe` — application folder
+- `dist\FFBuilder-1.5.0-windows-setup.exe` — installer
+
+You can also run the **Build Windows Installer (manual)** GitHub Actions workflow to build the installer in CI and download it as an artifact. Release tags (`v*`) build both the macOS DMG and the Windows installer and attach them to the GitHub Release.
 
 ## Planned
 

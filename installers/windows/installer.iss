@@ -8,27 +8,49 @@
   #define AppVersion "1.0.0"
 #endif
 
+#ifndef AppVersionNumeric
+  #define AppVersionNumeric "1.0.0.0"
+#endif
+
 #ifndef AppSource
-  #define AppSource "..\\..\\dist\\FFBuilder"
+  #define AppSource "..\..\dist\FFBuilder"
 #endif
 
 #ifndef OutputDir
-  #define OutputDir "..\\..\\dist"
+  #define OutputDir "..\..\dist"
+#endif
+
+#ifndef SetupIcon
+  #define SetupIcon "..\..\assets\icons\app.ico"
 #endif
 
 [Setup]
 AppId={{4F9D77B5-9D8B-45FA-9E11-3E728C0E2A01}
 AppName={#AppName}
 AppVersion={#AppVersion}
+AppVerName={#AppName} {#AppVersion}
 AppPublisher=FFBuilder
+AppPublisherURL=https://github.com/plexlevi/FFBuilder
+AppSupportURL=https://github.com/plexlevi/FFBuilder
+AppUpdatesURL=https://github.com/plexlevi/FFBuilder/releases
+VersionInfoVersion={#AppVersionNumeric}
+VersionInfoProductVersion={#AppVersionNumeric}
+VersionInfoProductName={#AppName}
+VersionInfoDescription={#AppName} Setup
+VersionInfoCompany=FFBuilder
 DefaultDirName={autopf}\{#AppName}
 DefaultGroupName={#AppName}
+DisableProgramGroupPage=yes
 OutputDir={#OutputDir}
-OutputBaseFilename={#AppName}-{#AppVersion}-setup
-Compression=lzma
+OutputBaseFilename={#AppName}-{#AppVersion}-windows-setup
+SetupIconFile={#SetupIcon}
+UninstallDisplayIcon={app}\{#AppName}.exe
+Compression=lzma2
 SolidCompression=yes
-ArchitecturesInstallIn64BitMode=x64
 WizardStyle=modern
+PrivilegesRequired=admin
+ArchitecturesAllowed=x64
+ArchitecturesInstallIn64BitMode=x64
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
@@ -37,10 +59,11 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "desktopicon"; Description: "Create a desktop icon"; GroupDescription: "Additional icons:"
 
 [Files]
-Source: "{#AppSource}\\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
+Source: "{#AppSource}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 
 [Icons]
 Name: "{group}\{#AppName}"; Filename: "{app}\{#AppName}.exe"
+Name: "{group}\Uninstall {#AppName}"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppName}.exe"; Tasks: desktopicon
 
 [Run]

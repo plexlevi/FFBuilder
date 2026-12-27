@@ -62,7 +62,7 @@ dist/
 # Local tooling artifacts
 pip-wheel-metadata/
 
-.github/
+.github/skills/
 
 # Design mockups / screenshots
 mockups/
