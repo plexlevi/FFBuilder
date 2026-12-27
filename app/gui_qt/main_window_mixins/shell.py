@@ -123,6 +123,7 @@ class ShellMixin:
             )
             msg.setText(text)
 
+            chosen = {"value": None}
             download_btn = msg.addButton("Letöltés", QMessageBox.ButtonRole.AcceptRole)
             try:
                 _ah, _ar, _ag, _ab = get_accent()
@@ -146,22 +147,26 @@ class ShellMixin:
 
             later_btn = msg.addButton("Később", QMessageBox.ButtonRole.RejectRole)
             skip_btn = msg.addButton("Verzió kihagyása", QMessageBox.ButtonRole.DestructiveRole)
+            download_btn.clicked.connect(lambda _checked=False: chosen.__setitem__("value", "download"))
+            later_btn.clicked.connect(lambda _checked=False: chosen.__setitem__("value", "later"))
+            skip_btn.clicked.connect(lambda _checked=False: chosen.__setitem__("value", "skip"))
             msg.setDefaultButton(download_btn)
             self.raise_()
             self.activateWindow()
             _log.debug("[UpdateCheck] Showing update dialog")
             msg.exec()
 
-            clicked = msg.clickedButton()
-            if clicked is download_btn:
+            # Compare via button signals: clickedButton() wrappers may be
+            # recreated while the dialog is running (localization filter).
+            if chosen["value"] == "download":
                 settings_manager.save_settings({"skip_update_version": ""})
                 QDesktopServices.openUrl(QUrl(html_url))
                 return
-            if clicked is skip_btn:
+            if chosen["value"] == "skip":
                 settings_manager.save_settings({"skip_update_version": latest_version})
                 self._set_status(f"ℹ️ v{latest_version} frissítés elrejtve", 3500)
                 return
-            if clicked is later_btn:
+            if chosen["value"] == "later":
                 self._set_status(f"ℹ️ Új verzió: v{latest_version}", 3500)
         except Exception:
             _log.exception("[UpdateCheck] Exception in _show_update_dialog")

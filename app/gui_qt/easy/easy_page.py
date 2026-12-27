@@ -32,6 +32,36 @@ from PySide6.QtWidgets import (
 from app.shared.i18n import trs
 
 
+class _ElidedLabel(QLabel):
+    """Single-line label that elides its text instead of forcing a large
+    minimum width (long filenames must not prevent window resizing)."""
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self._full_text = ""
+        self.setMinimumWidth(0)
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+
+    def setText(self, text: str) -> None:  # type: ignore[override]
+        self._full_text = str(text or "")
+        self.setToolTip(self._full_text)
+        self._apply_elide()
+
+    def text(self) -> str:  # type: ignore[override]
+        return self._full_text
+
+    def _apply_elide(self) -> None:
+        width = max(0, self.width() - 2)
+        elided = self.fontMetrics().elidedText(
+            self._full_text, Qt.TextElideMode.ElideMiddle, width
+        )
+        QLabel.setText(self, elided)
+
+    def resizeEvent(self, event) -> None:  # noqa: N802
+        super().resizeEvent(event)
+        self._apply_elide()
+
+
 class _EasySection(QFrame):
     """Collapsible inspector section card with label/control rows."""
 
@@ -208,6 +238,11 @@ class EasyPage(QWidget):
         )
         self.file_list.setUniformItemSizes(False)
         self.file_list.setSpacing(4)
+        self.file_list.setHorizontalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+        )
+        self.file_list.setTextElideMode(Qt.TextElideMode.ElideMiddle)
+        self.file_list.setMinimumWidth(0)
         self.file_list.currentRowChanged.connect(self._on_current_row_changed)
         left_layout.addWidget(self.file_list, 3)
 
@@ -226,15 +261,15 @@ class EasyPage(QWidget):
         info_layout = QHBoxLayout(self.info_strip)
         info_layout.setContentsMargins(10, 6, 10, 6)
         info_layout.setSpacing(8)
-        self.info_label = QLabel("", self.info_strip)
+        self.info_label = _ElidedLabel(self.info_strip)
         self.info_label.setObjectName("easyInfoLabel")
-        info_layout.addWidget(self.info_label, 1)
-        self.info_file_label = QLabel("", self.info_strip)
+        info_layout.addWidget(self.info_label, 3)
+        self.info_file_label = _ElidedLabel(self.info_strip)
         self.info_file_label.setObjectName("easyInfoFileLabel")
         self.info_file_label.setAlignment(
             Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
         )
-        info_layout.addWidget(self.info_file_label)
+        info_layout.addWidget(self.info_file_label, 2)
         left_layout.addWidget(self.info_strip)
 
         main_row.addWidget(left, 11)
@@ -357,7 +392,7 @@ class EasyPage(QWidget):
         footer_left = QVBoxLayout()
         footer_left.setContentsMargins(0, 0, 0, 0)
         footer_left.setSpacing(2)
-        self.status_label = QLabel("", self)
+        self.status_label = _ElidedLabel(self)
         self.status_label.setObjectName("easyStatusLabel")
         self.status_label.setWordWrap(False)
         footer_left.addWidget(self.status_label)
@@ -367,9 +402,9 @@ class EasyPage(QWidget):
         self.size_estimate_label = QLabel("", self)
         self.size_estimate_label.setObjectName("easySizeEstimate")
         meta_row.addWidget(self.size_estimate_label)
-        self.gpu_label = QLabel("", self)
+        self.gpu_label = _ElidedLabel(self)
         self.gpu_label.setObjectName("easyGpuLabel")
-        self.gpu_label.setTextFormat(Qt.TextFormat.RichText)
+        self.gpu_label.setTextFormat(Qt.TextFormat.PlainText)
         meta_row.addWidget(self.gpu_label)
         meta_row.addStretch(1)
         footer_left.addLayout(meta_row)
@@ -478,8 +513,9 @@ class EasyPage(QWidget):
             button.setObjectName("easyFormatTile")
             button.setCheckable(True)
             button.setMinimumHeight(62)
+            button.setMinimumWidth(58)
             button.setSizePolicy(
-                QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed
+                QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed
             )
             button.setText(f"{trs(title)}\n{trs(subtitle)}")
             button.setToolTip(f"{title} {subtitle}")
@@ -779,9 +815,10 @@ class EasyPage(QWidget):
             self.gpu_label.setText("")
             return
         dot_color = "#6fcf97" if active else "#e0a84a"
-        self.gpu_label.setText(
-            f'<span style="color:{dot_color};">●</span> {text}'
-        )
+        # Use plain text for the elided label (rich text would be cut mid-tag).
+        self.gpu_label.setText(f"● {text}")
+        self.gpu_label.setStyleSheet(f"color: {dot_color if active else '#a8a8a8'};")
+        self.gpu_label.setToolTip(text)
 
     def set_controls_enabled(self, **flags: bool) -> None:
         self._enabled_flags.update({k: bool(v) for k, v in flags.items()})
