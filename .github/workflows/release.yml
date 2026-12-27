@@ -4,6 +4,12 @@ on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to build (e.g. v1.5.0)'
+        required: true
+        type: string
 
 permissions:
   contents: write
@@ -15,6 +21,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref_name }}
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -23,8 +31,9 @@ jobs:
 
       - name: Validate tag version matches app version
         run: |
+          tag="${{ inputs.tag || github.ref_name }}"
+          tag_version="${tag#v}"
           app_version=$(python -c "from app.shared.version import APP_VERSION; print(APP_VERSION)")
-          tag_version="${GITHUB_REF_NAME#v}"
           if [[ "$app_version" != "$tag_version" ]]; then
             echo "Version mismatch: tag=$tag_version app=$app_version"
             exit 1
@@ -35,7 +44,8 @@ jobs:
 
       - name: Build DMG
         run: |
-          RELEASE_AUTOMATION=off VERSION="${GITHUB_REF_NAME#v}" TARGET_ARCH=arm64 bash installers/build_macos.sh
+          tag="${{ inputs.tag || github.ref_name }}"
+          RELEASE_AUTOMATION=off VERSION="${tag#v}" TARGET_ARCH=arm64 bash installers/build_macos.sh
 
       - name: Upload DMG artifact
         uses: actions/upload-artifact@v4
@@ -50,6 +60,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref_name }}
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -60,7 +72,7 @@ jobs:
         shell: pwsh
         run: |
           $app = (python -c "from app.shared.version import APP_VERSION; print(APP_VERSION)").Trim()
-          $tag = "${{ github.ref_name }}"
+          $tag = "${{ inputs.tag || github.ref_name }}"
           if ($tag.StartsWith('v')) { $tag = $tag.Substring(1) }
           if ($app -ne $tag) {
             Write-Error "Version mismatch: tag=$tag app=$app"
@@ -74,7 +86,7 @@ jobs:
       - name: Build Windows installer
         shell: cmd
         env:
-          VERSION: ${{ github.ref_name }}
+          VERSION: ${{ inputs.tag || github.ref_name }}
         run: installers\build_windows.bat
 
       - name: Upload Windows installer artifact
@@ -98,7 +110,8 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          name: ${{ github.ref_name }}
+          tag_name: ${{ inputs.tag || github.ref_name }}
+          name: ${{ inputs.tag || github.ref_name }}
           files: release-files/*
           body: |
             ## macOS first launch note
@@ -116,5 +129,5 @@ jobs:
             This installer is not code-signed yet. If Windows SmartScreen warns you,
             click **More info** -> **Run anyway**.
 
-          prerelease: ${{ contains(github.ref_name, '-alpha') || contains(github.ref_name, '-beta') || contains(github.ref_name, '-rc') }}
+          prerelease: ${{ contains(inputs.tag || github.ref_name, '-alpha') || contains(inputs.tag || github.ref_name, '-beta') || contains(inputs.tag || github.ref_name, '-rc') }}
           generate_release_notes: true
