@@ -1,9 +1,10 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""Download and install updates from a DMG on macOS."""
+"""Download and install updates from a DMG (macOS) or setup EXE (Windows)."""
 
 from __future__ import annotations
 
+import os
 import plistlib
 import shlex
 import ssl
@@ -11,14 +12,40 @@ import subprocess
 import urllib.error
 import urllib.request
 from pathlib import Path
+from typing import Callable
 from urllib.parse import urlparse
 
 
-def _stream_to_file(req: urllib.request.Request, destination: Path, timeout_sec: float) -> None:
+class UpdateCancelled(Exception):
+    """Raised when the user cancels an in-progress download."""
+
+
+def _stream_to_file(
+    req: urllib.request.Request,
+    destination: Path,
+    timeout_sec: float,
+    progress_callback: Callable[[int, int], None] | None = None,
+    cancel_check: Callable[[], bool] | None = None,
+) -> None:
     """Stream response to disk in chunks; avoids loading the entire file into RAM."""
     def _write_chunks(resp, out):
-        while chunk := resp.read(65536):
+        try:
+            total = int(resp.headers.get("Content-Length", 0) or 0)
+        except Exception:
+            total = 0
+        received = 0
+        if progress_callback:
+            progress_callback(0, total)
+        while True:
+            if cancel_check and cancel_check():
+                raise UpdateCancelled("Download cancelled")
+            chunk = resp.read(65536)
+            if not chunk:
+                break
             out.write(chunk)
+            received += len(chunk)
+            if progress_callback:
+                progress_callback(received, total)
 
     try:
         with urllib.request.urlopen(req, timeout=timeout_sec) as resp:
@@ -39,7 +66,12 @@ def _stream_to_file(req: urllib.request.Request, destination: Path, timeout_sec:
                 _write_chunks(resp, out)
 
 
-def _download_to_path(url: str, destination: Path) -> None:
+def _download_to_path(
+    url: str,
+    destination: Path,
+    progress_callback: Callable[[int, int], None] | None = None,
+    cancel_check: Callable[[], bool] | None = None,
+) -> None:
     req = urllib.request.Request(
         url,
         headers={
@@ -47,24 +79,103 @@ def _download_to_path(url: str, destination: Path) -> None:
             "User-Agent": "FFBuilder-Updater",
         },
     )
-    _stream_to_file(req, destination, timeout_sec=120)
+    try:
+        _stream_to_file(
+            req,
+            destination,
+            timeout_sec=120,
+            progress_callback=progress_callback,
+            cancel_check=cancel_check,
+        )
+    except UpdateCancelled:
+        try:
+            destination.unlink(missing_ok=True)
+        except Exception:
+            pass
+        raise
 
 
-def download_release_dmg(download_url: str, file_name: str = "") -> Path:
+def _default_download_dir() -> Path:
     downloads_dir = Path.home() / "Downloads"
     downloads_dir.mkdir(parents=True, exist_ok=True)
+    return downloads_dir
+
+
+def download_update_asset(
+    download_url: str,
+    file_name: str = "",
+    *,
+    destination_dir: Path | None = None,
+    required_suffix: str = "",
+    progress_callback: Callable[[int, int], None] | None = None,
+    cancel_check: Callable[[], bool] | None = None,
+) -> Path:
+    """Download a release asset into *destination_dir* (default: Downloads)."""
+    dest_dir = Path(destination_dir) if destination_dir else _default_download_dir()
+    dest_dir.mkdir(parents=True, exist_ok=True)
 
     if file_name.strip():
         safe_name = Path(file_name.strip()).name
     else:
         parsed = urlparse(download_url)
-        safe_name = Path(parsed.path).name or "FFBuilder-update.dmg"
-    if not safe_name.lower().endswith(".dmg"):
-        safe_name += ".dmg"
+        suffix = required_suffix or (Path(parsed.path).suffix if parsed.path else "")
+        safe_name = Path(parsed.path).name or f"FFBuilder-update{suffix}"
+    if required_suffix and not safe_name.lower().endswith(required_suffix.lower()):
+        safe_name += required_suffix
 
-    destination = downloads_dir / safe_name
-    _download_to_path(download_url, destination)
+    destination = dest_dir / safe_name
+    _download_to_path(
+        download_url,
+        destination,
+        progress_callback=progress_callback,
+        cancel_check=cancel_check,
+    )
     return destination
+
+
+def download_release_dmg(
+    download_url: str,
+    file_name: str = "",
+    *,
+    destination_dir: Path | None = None,
+    progress_callback: Callable[[int, int], None] | None = None,
+    cancel_check: Callable[[], bool] | None = None,
+) -> Path:
+    return download_update_asset(
+        download_url,
+        file_name,
+        destination_dir=destination_dir,
+        required_suffix=".dmg",
+        progress_callback=progress_callback,
+        cancel_check=cancel_check,
+    )
+
+
+def download_windows_setup(
+    download_url: str,
+    file_name: str = "",
+    *,
+    destination_dir: Path | None = None,
+    progress_callback: Callable[[int, int], None] | None = None,
+    cancel_check: Callable[[], bool] | None = None,
+) -> Path:
+    return download_update_asset(
+        download_url,
+        file_name,
+        destination_dir=destination_dir,
+        required_suffix=".exe",
+        progress_callback=progress_callback,
+        cancel_check=cancel_check,
+    )
+
+
+def launch_windows_installer(installer_path: Path) -> None:
+    """Start the downloaded setup EXE and return immediately."""
+    path = Path(installer_path)
+    if hasattr(os, "startfile"):
+        os.startfile(str(path))  # type: ignore[attr-defined]
+        return
+    subprocess.Popen([str(path)], close_fds=True)
 
 
 def _attach_dmg(dmg_path: Path) -> list[str]:

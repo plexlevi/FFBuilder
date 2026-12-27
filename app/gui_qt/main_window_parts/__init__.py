@@ -65,6 +65,7 @@ from .workers import (
     _LoudnessWorker,
     _MetadataWorker,
     _UpdateCheckWorker,
+    _UpdateDownloadWorker,
 )
 
 __all__ = [
@@ -76,6 +77,7 @@ __all__ = [
     "_MetadataWorker",
     "_install_splitter_dots",
     "_UpdateCheckWorker",
+    "_UpdateDownloadWorker",
     "apply_finish_result_to_progress_bar",
     "apply_invalid_queue_item_state",
     "apply_queue_item_finish_state",

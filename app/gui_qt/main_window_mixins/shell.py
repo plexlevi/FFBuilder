@@ -3,15 +3,18 @@
 from __future__ import annotations
 
 import logging
+import os
+import subprocess
+import sys
 from pathlib import Path
 
 _log = logging.getLogger(__name__)
 
-from PySide6.QtCore import QEvent, Qt, QTimer, QUrl
+from PySide6.QtCore import QEvent, QStandardPaths, Qt, QTimer, QUrl
 from PySide6.QtGui import QDesktopServices, QColor, QIcon, QPalette
-from PySide6.QtWidgets import QApplication, QMessageBox
+from PySide6.QtWidgets import QApplication, QMessageBox, QProgressDialog
 
-from app.gui_qt.main_window_parts import _UpdateCheckWorker
+from app.gui_qt.main_window_parts import _UpdateCheckWorker, _UpdateDownloadWorker
 from app.services.ffmpeg.manager import find_binaries
 from app.shared import settings as settings_manager
 from app.shared.utils.theme import get_accent, init_accent, invalidate_cache, is_dark_mode
@@ -106,10 +109,28 @@ class ShellMixin:
         html_url = str(payload.get("html_url", "")).strip() or GITHUB_RELEASES_URL
 
         _log.debug("[UpdateCheck] Scheduling update dialog (latest=%s)", latest_version)
-        QTimer.singleShot(0, lambda: self._show_update_dialog(latest_version, html_url))
+        QTimer.singleShot(
+            0, lambda p=payload: self._show_update_dialog(latest_version, html_url, p)
+        )
 
-    def _show_update_dialog(self, latest_version: str, html_url: str) -> None:
+    def _show_update_dialog(
+        self,
+        latest_version: str,
+        html_url: str,
+        payload: dict | None = None,
+    ) -> None:
         try:
+            payload = payload if isinstance(payload, dict) else {}
+            use_windows_setup = os.name == "nt"
+            if sys.platform == "darwin":
+                asset_url = str(payload.get("dmg_asset_url", "") or "").strip()
+                asset_name = str(payload.get("dmg_asset_name", "") or "").strip()
+            elif use_windows_setup:
+                asset_url = str(payload.get("windows_asset_url", "") or "").strip()
+                asset_name = str(payload.get("windows_asset_name", "") or "").strip()
+            else:
+                asset_url = ""
+                asset_name = ""
             msg = QMessageBox(self)
             msg.setIcon(QMessageBox.Icon.Information)
             msg.setWindowTitle("Frissítés elérhető")
@@ -160,7 +181,15 @@ class ShellMixin:
             # recreated while the dialog is running (localization filter).
             if chosen["value"] == "download":
                 settings_manager.save_settings({"skip_update_version": ""})
-                QDesktopServices.openUrl(QUrl(html_url))
+                if asset_url:
+                    self._start_update_download(
+                        asset_url,
+                        asset_name,
+                        latest_version,
+                        use_windows_setup=use_windows_setup,
+                    )
+                else:
+                    QDesktopServices.openUrl(QUrl(html_url))
                 return
             if chosen["value"] == "skip":
                 settings_manager.save_settings({"skip_update_version": latest_version})
@@ -170,6 +199,132 @@ class ShellMixin:
                 self._set_status(f"ℹ️ Új verzió: v{latest_version}", 3500)
         except Exception:
             _log.exception("[UpdateCheck] Exception in _show_update_dialog")
+
+    def _start_update_download(
+        self,
+        url: str,
+        file_name: str,
+        latest_version: str,
+        *,
+        use_windows_setup: bool,
+    ) -> None:
+        if getattr(self, "_update_download_worker", None) is not None:
+            return
+        download_dir = QStandardPaths.writableLocation(
+            QStandardPaths.StandardLocation.DownloadLocation
+        ) or str(Path.home() / "Downloads")
+
+        dlg = QProgressDialog(
+            f"Új verzió letöltése: v{latest_version}...", "Mégse", 0, 0, self
+        )
+        dlg.setWindowTitle("Frissítés letöltése")
+        dlg.setWindowModality(Qt.WindowModality.WindowModal)
+        dlg.setMinimumDuration(0)
+        dlg.setAutoClose(False)
+        dlg.setAutoReset(False)
+        dlg.setMinimumWidth(420)
+        dlg.setValue(0)
+        dlg.show()
+
+        worker = _UpdateDownloadWorker(
+            url,
+            file_name,
+            download_dir,
+            use_windows_setup=use_windows_setup,
+        )
+        worker.signals.progress.connect(
+            lambda received, total, d=dlg: self._on_update_download_progress(
+                d, received, total
+            )
+        )
+        worker.signals.finished.connect(
+            lambda result, d=dlg: self._on_update_download_finished(d, result)
+        )
+        dlg.canceled.connect(worker.cancel)
+        self._update_download_worker = worker
+        self._update_progress_dialog = dlg
+        self._thread_pool.start(worker)
+
+    def _on_update_download_progress(
+        self, dlg: QProgressDialog, received: int, total: int
+    ) -> None:
+        if total > 0:
+            dlg.setRange(0, total)
+            dlg.setValue(received)
+            dlg.setLabelText(
+                f"Új verzió letöltése... "
+                f"{received / (1024 * 1024):.1f} / {total / (1024 * 1024):.1f} MB"
+            )
+        else:
+            dlg.setRange(0, 0)
+            dlg.setLabelText(
+                f"Új verzió letöltése... {received / (1024 * 1024):.1f} MB"
+            )
+
+    def _on_update_download_finished(self, dlg: QProgressDialog, result: dict) -> None:
+        self._update_download_worker = None
+        try:
+            dlg.close()
+            dlg.deleteLater()
+        except Exception:
+            pass
+
+        if not result.get("ok"):
+            if result.get("cancelled"):
+                self._set_status("Frissítés letöltése megszakítva", 3000)
+                return
+            QMessageBox.warning(
+                self,
+                "Letöltési hiba",
+                f"Nem sikerült letölteni a frissítést:\n{result.get('error', '')}",
+            )
+            return
+
+        installer_path = Path(str(result.get("path", "")))
+        if not installer_path.is_file():
+            QMessageBox.warning(
+                self, "Letöltési hiba", "A letöltött telepítő nem található."
+            )
+            return
+
+        if os.name == "nt":
+            try:
+                from app.services.update.installer import launch_windows_installer
+
+                launch_windows_installer(installer_path)
+            except Exception as exc:
+                QMessageBox.warning(
+                    self, "Frissítési hiba", f"A telepítő nem indítható el:\n{exc}"
+                )
+                return
+            self._set_status("A telepítő elindult, az FFBuilder bezárul...", 3000)
+            QTimer.singleShot(800, self._quit_for_update)
+            return
+
+        if sys.platform == "darwin":
+            try:
+                from app.services.update.installer import install_app_from_dmg
+
+                ok, app_path, message = install_app_from_dmg(installer_path)
+            except Exception as exc:
+                ok, app_path, message = False, "", str(exc)
+            if not ok:
+                QMessageBox.warning(self, "Frissítési hiba", message)
+                return
+            try:
+                subprocess.Popen(["open", "-n", app_path])
+            except Exception:
+                _log.exception("[UpdateCheck] Failed to relaunch updated app")
+            QTimer.singleShot(600, self._quit_for_update)
+            return
+
+        # Other platforms: just open the downloaded file.
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(installer_path)))
+
+    def _quit_for_update(self) -> None:
+        app = QApplication.instance()
+        if app is not None:
+            app.quit()
 
     def refresh_binary_paths(self, ffmpeg: str | None = None, ffprobe: str | None = None) -> None:
         """Refresh cached ffmpeg/ffprobe paths after runtime install changes."""

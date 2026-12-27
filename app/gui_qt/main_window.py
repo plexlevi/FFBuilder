@@ -128,6 +128,8 @@ class MainWindow(
         self._update_check_forced = False
         self._update_check_retries_left = 2
         self._update_check_worker: _UpdateCheckWorker | None = None
+        self._update_download_worker = None
+        self._update_progress_dialog = None
 
         self._wire_widgets()
         self._build_queue_panel()

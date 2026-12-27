@@ -117,6 +117,60 @@ class _LoudnessWorker(QRunnable):
         self.signals.finished.emit(self._file_path, enriched)
 
 
+class _UpdateDownloadWorkerSignals(QObject):
+    progress = Signal(int, int)
+    finished = Signal(dict)
+
+
+class _UpdateDownloadWorker(QRunnable):
+    """Download the platform-specific installer asset with progress."""
+
+    def __init__(
+        self,
+        url: str,
+        file_name: str,
+        destination_dir: str,
+        *,
+        use_windows_setup: bool = False,
+    ) -> None:
+        super().__init__()
+        self.setAutoDelete(False)
+        self._url = url
+        self._file_name = file_name
+        self._destination_dir = destination_dir
+        self._use_windows_setup = use_windows_setup
+        self._cancelled = False
+        self.signals = _UpdateDownloadWorkerSignals()
+
+    def cancel(self) -> None:
+        self._cancelled = True
+
+    def run(self) -> None:
+        from app.services.update import installer
+
+        try:
+            kwargs = {
+                "destination_dir": Path(self._destination_dir),
+                "progress_callback": lambda received, total: self.signals.progress.emit(
+                    int(received), int(total)
+                ),
+                "cancel_check": lambda: self._cancelled,
+            }
+            if self._use_windows_setup:
+                path = installer.download_windows_setup(
+                    self._url, self._file_name, **kwargs
+                )
+            else:
+                path = installer.download_release_dmg(
+                    self._url, self._file_name, **kwargs
+                )
+            self.signals.finished.emit({"ok": True, "path": str(path)})
+        except installer.UpdateCancelled:
+            self.signals.finished.emit({"ok": False, "cancelled": True})
+        except Exception as exc:
+            self.signals.finished.emit({"ok": False, "error": str(exc)})
+
+
 class _UpdateCheckWorkerSignals(QObject):
     finished = Signal(dict)
 

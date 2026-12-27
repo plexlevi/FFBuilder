@@ -166,18 +166,24 @@ def fetch_latest_release(repo: str, timeout_sec: float = 3.0, include_prerelease
 
     dmg_asset_url = ""
     dmg_asset_name = ""
+    windows_asset_url = ""
+    windows_asset_name = ""
     assets = best_release.get("assets", [])
     if isinstance(assets, list):
         for asset in assets:
             if not isinstance(asset, dict):
                 continue
             name = str(asset.get("name", "")).strip()
-            if not name.lower().endswith(".dmg"):
+            lower = name.lower()
+            url = str(asset.get("browser_download_url", "")).strip()
+            if not name or not url:
                 continue
-            dmg_asset_name = name
-            dmg_asset_url = str(asset.get("browser_download_url", "")).strip()
-            if dmg_asset_url:
-                break
+            if lower.endswith(".dmg") and not dmg_asset_url:
+                dmg_asset_name = name
+                dmg_asset_url = url
+            elif lower.endswith(".exe") and "setup" in lower and not windows_asset_url:
+                windows_asset_name = name
+                windows_asset_url = url
 
     return {
         "ok": True,
@@ -188,4 +194,6 @@ def fetch_latest_release(repo: str, timeout_sec: float = 3.0, include_prerelease
         "prerelease": bool(best_release.get("prerelease", False)),
         "dmg_asset_url": dmg_asset_url,
         "dmg_asset_name": dmg_asset_name,
+        "windows_asset_url": windows_asset_url,
+        "windows_asset_name": windows_asset_name,
     }
