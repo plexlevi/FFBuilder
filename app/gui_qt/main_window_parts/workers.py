@@ -44,7 +44,7 @@ class _MetadataWorker(QRunnable):
 
 
 class _HardwareStatusWorkerSignals(QObject):
-    finished = Signal(str)
+    finished = Signal(str, object)
 
 
 class _HardwareStatusWorker(QRunnable):
@@ -55,6 +55,8 @@ class _HardwareStatusWorker(QRunnable):
 
     def run(self) -> None:
         try:
+            from app.services.media.hardware_detector import _get_available_encoders
+
             profile = HardwareDetector(ffmpeg_path=self._ffmpeg_bin).detect(probe_encoders=False)
             gpu_names = ", ".join(gpu.name for gpu in profile.gpus) or "Unknown GPU"
             rec = profile.recommended
@@ -62,9 +64,20 @@ class _HardwareStatusWorker(QRunnable):
                 text = f"{gpu_names} -> {rec.label}"
             else:
                 text = f"{gpu_names} -> CPU encoding"
-            self.signals.finished.emit(text)
+            # Probe the encoder list separately: if probing fails we still keep
+            # the heuristic recommendation instead of wrongly falling back to CPU.
+            encoders = (
+                sorted(_get_available_encoders(profile.ffmpeg_path or ""))
+                if profile.ffmpeg_path
+                else []
+            )
+            self.signals.finished.emit(
+                text, {"profile": profile, "encoders": encoders}
+            )
         except Exception:
-            self.signals.finished.emit("Hardware detection unavailable")
+            self.signals.finished.emit(
+                "Hardware detection unavailable", {"profile": None, "encoders": []}
+            )
 
 
 class _LoudnessWorker(QRunnable):

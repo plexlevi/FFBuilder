@@ -54,10 +54,17 @@ def ask_output_collision(
     box.setDefaultButton(rename_button)
     box.setEscapeButton(skip_button)
 
+    # Rely on button signals instead of clickedButton() identity: widget
+    # wrappers can be recreated while the dialog is running (e.g. by the
+    # localization event filter), breaking ``is`` / ``==`` comparisons.
+    chosen = {"value": SKIP}
+    overwrite_button.clicked.connect(lambda _checked=False: chosen.__setitem__("value", OVERWRITE))
+    rename_button.clicked.connect(lambda _checked=False: chosen.__setitem__("value", RENAME))
+    skip_button.clicked.connect(lambda _checked=False: chosen.__setitem__("value", SKIP))
+
     box.exec()
-    clicked = box.clickedButton()
-    if clicked is overwrite_button:
+    if chosen["value"] == OVERWRITE:
         return OVERWRITE, output_path
-    if clicked is rename_button:
+    if chosen["value"] == RENAME:
         return RENAME, suggested
     return SKIP, ""

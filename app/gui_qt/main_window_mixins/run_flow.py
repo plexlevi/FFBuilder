@@ -559,10 +559,27 @@ class RunFlowMixin:
         _r_output = self.output_path_line.text().strip()
         self.append_conversion_log(_r_input, _r_output, _r_status, exit_code, self._ffmpeg_full_log)
 
+        pending_queue_start = bool(self._queue_pending_start)
+        if (
+            not pending_queue_start
+            and not self._user_stopped
+            and exit_code == 0
+            and bool(
+                settings_manager.get_settings().get(
+                    "auto_start_queue_after_conversion", True
+                )
+            )
+            and any(
+                item.status in ("Waiting", "Deferred")
+                for item in self._queue_items
+            )
+        ):
+            pending_queue_start = True
+
         finish_result = resolve_process_finish_state(
             exit_code,
             self._user_stopped,
-            self._queue_pending_start,
+            pending_queue_start,
             self._stderr_buffer,
         )
         self._queue_pending_start = bool(finish_result["queue_pending_start"])

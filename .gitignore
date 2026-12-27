@@ -63,3 +63,6 @@ dist/
 pip-wheel-metadata/
 
 .github/
+
+# Design mockups / screenshots
+mockups/

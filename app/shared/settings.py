@@ -39,7 +39,29 @@ _DEFAULTS: dict = {
     "skip_update_version": "",
     "conversion_queue_items": [],
     "auto_ebu_analysis": False,
-    "show_ffmpeg_console": False
+    "show_ffmpeg_console": False,
+    "auto_start_queue_after_conversion": True,
+    "ui_mode": "normal",
+    "easy_last_preset": "",
+    "easy_resolution": "original",
+    "easy_quality": 60,
+    "easy_fps": "original",
+    "easy_video_bitrate": "auto",
+    "easy_speed": "auto",
+    "easy_profile": "auto",
+    "easy_pix_fmt": "yuv420p",
+    "easy_depth": "8",
+    "easy_gop": "auto",
+    "easy_audio_codec": "",
+    "easy_audio_bitrate": "auto",
+    "easy_channels": "original",
+    "easy_sample_rate": "original",
+    "easy_loudnorm": False,
+    "easy_audio_tracks": "all",
+    "easy_full_length": True,
+    "easy_trim_start": "00:00:00",
+    "easy_trim_end": "00:00:00",
+    "easy_faststart": True
 }
 
 def _ensure_settings_file() -> None:

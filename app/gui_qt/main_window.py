@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
 from app.domain import cmd_macros
 from app.services.ffmpeg.manager import find_binaries
 from app.gui_qt.main_window_mixins import (
+    EasyModeMixin,
     FileMetadataMixin,
     LogTabMixin,
     QueueFlowMixin,
@@ -43,7 +44,7 @@ from app.gui_qt.main_window_parts import (
     set_status_display,
 )
 from app.shared import settings as settings_manager
-from app.shared.version import app_window_title
+from app.shared.version import APP_VERSION, app_window_title
 from app.shared.utils.sound_utils import play_sound
 from app.templates.template_repository import TemplateManager
 
@@ -54,6 +55,7 @@ def _quote_if_needed(value: str) -> str:
 
 
 class MainWindow(
+    EasyModeMixin,
     UiWiringMixin,
     FileMetadataMixin,
     LogTabMixin,
@@ -100,6 +102,8 @@ class MainWindow(
         self._eta_estimator = _EtaEstimator()
         self._thread_pool = QThreadPool.globalInstance()
         self._hardware_status_worker: _HardwareStatusWorker | None = None
+        self._hardware_profile = None
+        self._hardware_encoders: set[str] = set()
         self._queue_items: list[_ConversionQueueItem] = []
         self._queue_active_item: _ConversionQueueItem | None = None
         self._queue_next_id = 1
@@ -128,6 +132,7 @@ class MainWindow(
         self._wire_widgets()
         self._build_queue_panel()
         self._build_log_panel()
+        self._build_easy_mode()
         self._purge_old_log_entries()
         self._load_queue_state()
         self._apply_theme_palette()
@@ -141,6 +146,10 @@ class MainWindow(
         self._update_hardware_status()
         self._apply_saved_layout()
         self._refresh_command()
+        self._apply_ui_mode(
+            str(settings_manager.get_settings().get("ui_mode", "normal")),
+            save=False,
+        )
         self.installEventFilter(self)
         self.setAcceptDrops(True)
 
@@ -157,10 +166,15 @@ class MainWindow(
         self._hardware_status_worker = worker
         self._thread_pool.start(worker)
 
-    def _on_hardware_status_ready(self, text: str) -> None:
+    def _on_hardware_status_ready(self, text: str, payload: object = None) -> None:
         self.hardware_status_label.setProperty("_i18n_text", text)
         self.hardware_status_label.setText(trs(text))
+        payload_dict = payload if isinstance(payload, dict) else {}
+        self._hardware_profile = payload_dict.get("profile")
+        self._hardware_encoders = set(payload_dict.get("encoders") or [])
         self._hardware_status_worker = None
+        if hasattr(self, "_refresh_easy_hardware_state"):
+            self._refresh_easy_hardware_state()
 
     def _on_browse_files(self) -> None:
         start_dir = settings_manager.get_settings().get("last_open_dir", "") or ""
@@ -198,6 +212,10 @@ class MainWindow(
         self._update_files_status_label()
         if self.files:
             self.files_list_widget.setCurrentRow(len(self.files) - 1)
+        # Loading (or dropping) files always brings the Conversion tab forward.
+        conversion_idx = self.builder_tabs.indexOf(self.conversion_tab)
+        if conversion_idx >= 0 and self.builder_tabs.currentIndex() != conversion_idx:
+            self.builder_tabs.setCurrentIndex(conversion_idx)
 
     def _minimal_info(self, path: str, loading: bool = False) -> dict:
         size_text = "unknown"

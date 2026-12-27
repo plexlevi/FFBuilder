@@ -36,7 +36,7 @@ class SettingsDialog(QDialog):
         super().__init__(parent)
         self.setWindowTitle(trs("⚙  Settings"))
         self.setModal(True)
-        self.resize(520, 390)
+        self.resize(520, 470)
 
         self._settings = settings_manager.get_settings()
         self._reset_layout_requested = False
@@ -64,6 +64,7 @@ class SettingsDialog(QDialog):
         self.success_sound_check = w.findChild(QCheckBox, "successSoundCheck")
         self.error_sound_check = w.findChild(QCheckBox, "errorSoundCheck")
         self.auto_apply_preset_check = w.findChild(QCheckBox, "autoApplyPresetCheck")
+        self.auto_start_queue_check = w.findChild(QCheckBox, "autoStartQueueCheck")
         self.save_panes_check = w.findChild(QCheckBox, "savePanesCheck")
         self.auto_ebu_check = w.findChild(QCheckBox, "autoEbuCheck")
         self.show_console_check = w.findChild(QCheckBox, "showConsoleCheck")
@@ -90,6 +91,7 @@ class SettingsDialog(QDialog):
         self.error_sound_check.toggled.connect(self._on_settings_changed)
         self.save_panes_check.toggled.connect(self._on_settings_changed)
         self.auto_apply_preset_check.toggled.connect(self._on_settings_changed)
+        self.auto_start_queue_check.toggled.connect(self._on_settings_changed)
         self.auto_ebu_check.toggled.connect(self._on_settings_changed)
         self.show_console_check.toggled.connect(self._on_settings_changed)
         self.auto_update_check.toggled.connect(self._on_settings_changed)
@@ -115,6 +117,9 @@ class SettingsDialog(QDialog):
         self.error_sound_check.setChecked(bool(self._settings.get("sound_on_error", True)))
         self.save_panes_check.setChecked(bool(self._settings.get("save_pane_sizes", False)))
         self.auto_apply_preset_check.setChecked(bool(self._settings.get("auto_apply_last_preset", True)))
+        self.auto_start_queue_check.setChecked(
+            bool(self._settings.get("auto_start_queue_after_conversion", True))
+        )
         self.auto_ebu_check.setChecked(bool(self._settings.get("auto_ebu_analysis", True)))
         self.show_console_check.setChecked(bool(self._settings.get("show_ffmpeg_console", False)))
         self.auto_update_check.setChecked(bool(self._settings.get("auto_check_updates", True)))
@@ -185,6 +190,7 @@ class SettingsDialog(QDialog):
                 "sound_on_error": self.error_sound_check.isChecked(),
                 "save_pane_sizes": self.save_panes_check.isChecked(),
                 "auto_apply_last_preset": self.auto_apply_preset_check.isChecked(),
+                "auto_start_queue_after_conversion": self.auto_start_queue_check.isChecked(),
                 "auto_ebu_analysis": self.auto_ebu_check.isChecked(),
                 "show_ffmpeg_console": self.show_console_check.isChecked(),
                 "auto_check_updates": self.auto_update_check.isChecked(),

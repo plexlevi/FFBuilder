@@ -71,6 +71,18 @@ _META_FIELDS = [
 
 _LOUDNESS_KEYS = {"lufs", "lra", "true_peak", "loudness_gate"}
 
+# Trimmed metadata set for Easy mode: only the important fields.
+_EASY_META_FIELDS = [
+    ("Path", "path"),
+    ("Size", "size"),
+    ("Duration", "duration"),
+    ("Resolution", "resolution"),
+    ("Video codec", "codec"),
+    ("FPS", "fps"),
+    ("Audio", "audio"),
+    ("Audio BR", "audio_bitrate"),
+]
+
 
 class FileMetadataMixin:
     def _update_clear_files_button(self) -> None:
@@ -412,7 +424,12 @@ class FileMetadataMixin:
         self._refresh_queue_controls()
 
     def _render_metadata(self, info: dict) -> None:
-        video_rows, audio_rows = build_metadata_columns(info, _META_FIELDS, _LOUDNESS_KEYS)
+        fields = (
+            _EASY_META_FIELDS
+            if getattr(self, "_ui_mode", "normal") == "easy"
+            else _META_FIELDS
+        )
+        video_rows, audio_rows = build_metadata_columns(info, fields, _LOUDNESS_KEYS)
         self.metadata_tree.clear()
 
         # Left column: video/other data, right column: audio data.

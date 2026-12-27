@@ -834,6 +834,7 @@ CONTAINER_FORMATS = [
     ("webm", "WebM  — VP9 / AV1 + Opus  (web streaming)"),
     ("ts",   "TS   — MPEG Transport Stream  (broadcast, HLS)"),
     ("mp3",  "MP3  — csak audió  (MPEG Layer 3)"),
+    ("m4a",  "M4A  — csak audió  (AAC)"),
     ("aac",  "AAC  — csak audió  (Advanced Audio Coding)"),
     ("flac", "FLAC — csak audió  (lossless tömörítés)"),
     ("wav",  "WAV  — csak audió  (tömörítetlen PCM)"),

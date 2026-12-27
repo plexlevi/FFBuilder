@@ -182,7 +182,7 @@ def _get_available_encoders(ffmpeg_path: str) -> set[str]:
         encoders = set()
         for line in result.stdout.splitlines():
             parts = line.split()
-            if len(parts) >= 2 and re.match(r"^[V.][A.][S.][X.][B.][D.]$", parts[0]):
+            if len(parts) >= 2 and re.match(r"^[VAS][A-Z.]{5}$", parts[0]):
                 encoders.add(parts[1])
         return encoders
     except Exception:

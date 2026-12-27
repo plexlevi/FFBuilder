@@ -98,3 +98,79 @@ QGroupBox#metadataGroupBox::title {
     left: 0px;
     padding: 0px;
 }
+
+/* Easy mode */
+QFrame#easyCard {
+    background: #fafafa;
+    border-color: #d8d8d8;
+}
+
+QLabel#easySubtitle, QLabel#easyHint, QLabel#easyEmptyLabel,
+QLabel#easyOutputDirLabel, QLabel#easyStatusLabel {
+    color: #666666;
+}
+
+QToolButton#modeNormalButton, QToolButton#modeEasyButton {
+    background: #f5f5f5;
+    color: #1a1a1a;
+    border-color: #d8d8d8;
+}
+
+QToolButton#modeNormalButton:hover, QToolButton#modeEasyButton:hover {
+    background: #d8d8d8;
+}
+
+/* Easy mode v2 */
+QPushButton#easyFormatTile {
+    background: #f5f5f5;
+    color: #1a1a1a;
+    border-color: #d8d8d8;
+}
+QPushButton#easyFormatTile:hover {
+    background: #e6e6e6;
+}
+QPushButton#easyFormatTile:checked {
+    background: #2f6fb3;
+    border-color: #4a90d9;
+    color: #ffffff;
+}
+QFrame#easySectionCard {
+    background: #fafafa;
+    border-color: #d8d8d8;
+}
+QLabel#easyRowLabel {
+    color: #555555;
+}
+QLabel#easyRowValue {
+    color: #333333;
+}
+QListWidget#easyFileList {
+    background: #ffffff;
+    border-color: #d8d8d8;
+}
+QListWidget#easyFileList::item {
+    color: #1a1a1a;
+}
+QListWidget#easyFileList::item:selected {
+    background: #cfe2f7;
+    color: #1a1a1a;
+}
+QPushButton#easyDropZone {
+    background: #fafafa;
+    color: #666666;
+    border-color: #c8c8c8;
+}
+QPushButton#easyDropZone:hover {
+    background: #f0f0f0;
+    border-color: #4a90d9;
+}
+QFrame#easyInfoStrip {
+    background: #fafafa;
+    border-color: #d8d8d8;
+}
+QLabel#easyInfoFileLabel, QLabel#easyStatusLabel {
+    color: #666666;
+}
+QLabel#easyGpuLabel {
+    color: #666666;
+}

@@ -134,10 +134,19 @@ class TemplateCategoryMixin:
             return
         global_idx, template = cat_templates[local_row]
         self._current_template_idx = global_idx
-        self._update_template_description(template.get("desc", ""))
+        self._update_template_description(
+            template.get("desc", ""), template.get("cmd", "")
+        )
 
-    def _update_template_description(self, text: str) -> None:
+    def _update_template_description(self, text: str, command: str = "") -> None:
         self.template_desc_label.setText(text)
+        self._update_template_command(command)
+
+    def _update_template_command(self, command: str) -> None:
+        preview = getattr(self, "template_command_preview", None)
+        if preview is None:
+            return
+        preview.setPlainText(str(command or ""))
 
     def _populate_preset_menu(self) -> None:
         menu = getattr(self, "preset_menu", None)

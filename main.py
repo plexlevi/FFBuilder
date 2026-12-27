@@ -21,6 +21,11 @@ _parser.add_argument(
     default="WARNING",
     help="Logging level: DEBUG, INFO, WARNING, ERROR (default: WARNING).",
 )
+_parser.add_argument(
+    "--easy",
+    action="store_true",
+    help="Start in Easy mode (simple converter view).",
+)
 _known, _remaining = _parser.parse_known_args()
 # Leave only unknown args for Qt so it doesn't choke on ours.
 sys.argv = [sys.argv[0]] + _remaining
@@ -123,6 +128,8 @@ def main() -> int:
         app.setFont(tuffy)
 
     window = MainWindow(effective_version=_EFFECTIVE_VERSION)
+    if _known.easy:
+        window._apply_ui_mode("easy", save=False)
     window.show()
 
     if not _check_ffmpeg_available():

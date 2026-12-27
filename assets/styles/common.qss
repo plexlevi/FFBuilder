@@ -72,3 +72,154 @@ QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal {
     background: transparent;
 }
 
+/* Easy mode */
+QFrame#easyCard {
+    border: 1px solid;
+    border-radius: 12px;
+}
+
+QLabel#easyTitle {
+    font-size: 15pt;
+    font-weight: 600;
+}
+
+QLabel#easySectionTitle {
+    font-size: 12pt;
+    font-weight: 600;
+    padding-top: 2px;
+}
+
+QLabel#easyHint, QLabel#easySubtitle {
+    font-size: 11pt;
+}
+
+QLabel#easyEmptyLabel {
+    font-size: 11pt;
+    padding: 18px;
+}
+
+QLabel#easySizeEstimate {
+    font-weight: 600;
+}
+
+QLabel#easyFieldLabel {
+    font-size: 10pt;
+    font-weight: 600;
+}
+
+QTreeWidget#easyFileTree {
+    border-radius: 8px;
+}
+
+QPushButton#easyConvertButton {
+    padding: 8px 18px;
+}
+
+QToolButton#modeNormalButton, QToolButton#modeEasyButton {
+    padding: 4px 12px;
+    border: 1px solid;
+    border-radius: 6px;
+    margin: 0px;
+}
+
+QToolButton#modeNormalButton:checked, QToolButton#modeEasyButton:checked {
+    background: #4a90d9;
+    color: #ffffff;
+    border-color: #4a90d9;
+}
+
+
+/* Easy mode v2: toolbar + inspector */
+QLabel, QCheckBox {
+    background: transparent;
+}
+
+QPushButton#easyFormatTile {
+    border: 1px solid;
+    border-radius: 10px;
+    padding: 6px 6px;
+    font-weight: 600;
+    text-align: center;
+}
+
+QPushButton#easyFormatTile:checked {
+    background: #4a90d9;
+    border-color: #4a90d9;
+    color: #ffffff;
+}
+
+QFrame#easySectionCard {
+    border: 1px solid;
+    border-radius: 10px;
+}
+
+QWidget#easySectionContent, QWidget#easyRow, QToolButton#easySectionHeader {
+    background: transparent;
+}
+
+QToolButton#easySectionHeader {
+    border: none;
+    font-size: 12pt;
+    font-weight: 600;
+    text-align: left;
+    padding: 2px 0px;
+}
+
+QLabel#easyRowLabel {
+    font-size: 10pt;
+}
+
+QLabel#easyRowValue {
+    font-size: 10pt;
+}
+
+QLabel#easyLeftTitle {
+    font-size: 13pt;
+    font-weight: 600;
+}
+
+QListWidget#easyFileList {
+    border-radius: 10px;
+}
+
+QListWidget#easyFileList::item {
+    padding: 6px 8px;
+    border-radius: 8px;
+}
+
+QPushButton#easyDropZone {
+    border: 2px dashed;
+    border-radius: 10px;
+    font-size: 13pt;
+    font-weight: 600;
+}
+
+QFrame#easyInfoStrip {
+    border: 1px solid;
+    border-radius: 8px;
+}
+
+QLabel#easyInfoLabel {
+    font-size: 10pt;
+}
+
+QLabel#easyInfoFileLabel {
+    font-size: 10pt;
+    font-weight: 600;
+}
+
+QLabel#easyStatusLabel {
+    font-size: 10pt;
+}
+
+QLabel#easySizeEstimate {
+    font-weight: 600;
+}
+
+QLabel#easyGpuLabel {
+    font-size: 10pt;
+}
+
+QScrollArea#easyInspectorScroll {
+    background: transparent;
+}

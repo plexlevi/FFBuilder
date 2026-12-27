@@ -295,6 +295,10 @@ class ShellMixin:
         self.templates_details_splitter.setSizes(td_sizes)
 
     def _save_layout_settings(self) -> None:
+        # Do not overwrite the normal-mode splitter sizes while the easy page
+        # is shown (its widgets are hidden, so their sizes would be zero).
+        if getattr(self, "_ui_mode", "normal") == "easy":
+            return
         settings = settings_manager.get_settings()
         if not settings.get("save_pane_sizes", True):
             return

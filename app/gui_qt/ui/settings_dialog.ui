@@ -179,6 +179,25 @@ QCheckBox { color: #e0e0e0; }</string>
     </widget>
    </item>
    <item>
+    <widget class="QGroupBox" name="queueGroup">
+     <property name="title">
+      <string>Queue</string>
+     </property>
+     <layout class="QVBoxLayout" name="queueSettingsLayout">
+      <item>
+       <widget class="QCheckBox" name="autoStartQueueCheck">
+        <property name="text">
+         <string>Start queue automatically when a conversion is running</string>
+        </property>
+        <property name="checked">
+         <bool>true</bool>
+        </property>
+       </widget>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
     <widget class="QGroupBox" name="soundsGroup">
      <property name="title">
       <string>Sound notification</string>

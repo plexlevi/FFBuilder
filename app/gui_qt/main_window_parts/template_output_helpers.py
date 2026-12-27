@@ -2,12 +2,25 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Any, Iterable
 
 from PySide6.QtWidgets import QLineEdit
 
 from app.domain import cmd_macros
+
+# Zero-padded numbering suffix like _001, _012, _0001 (not natural numbers
+# such as timestamps/IDs: _817, _2026).
+_NUMBERED_STEM_RE = re.compile(r"^(.*)_(0\d{2,})$")
+
+
+def split_numbered_stem(stem: str) -> tuple[str, int]:
+    """Split ``clip_001`` into ``("clip", 2)``; otherwise ``(stem, 1)``."""
+    match = _NUMBERED_STEM_RE.match(str(stem or ""))
+    if match:
+        return match.group(1), int(match.group(2)) + 1
+    return str(stem or ""), 1
 
 
 def resolve_template_by_index(templates: list[dict[str, Any]], idx: int | None) -> dict[str, Any] | None:
@@ -73,9 +86,9 @@ def compute_output_path_with_suffix(input_path: str, fmt: str, suffix: str | Non
         candidate = p.parent / f"{p.stem}.{fmt}"
         if not candidate.exists():
             return str(candidate)
-        idx = 1
+        base_stem, idx = split_numbered_stem(p.stem)
         while True:
-            numbered = p.parent / f"{p.stem}_{idx:03d}.{fmt}"
+            numbered = p.parent / f"{base_stem}_{idx:03d}.{fmt}"
             if not numbered.exists():
                 return str(numbered)
             idx += 1
@@ -104,11 +117,10 @@ def find_available_output_path(path: str, reserved: Iterable[str] = ()) -> str:
     if not p.exists() and _path_key(p) not in reserved_keys:
         return str(p)
 
-    stem = p.stem
+    base_stem, index = split_numbered_stem(p.stem)
     suffix = p.suffix
-    index = 1
     while True:
-        candidate = p.with_name(f"{stem}_{index:03d}{suffix}")
+        candidate = p.with_name(f"{base_stem}_{index:03d}{suffix}")
         if not candidate.exists() and _path_key(candidate) not in reserved_keys:
             return str(candidate)
         index += 1

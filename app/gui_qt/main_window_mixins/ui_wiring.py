@@ -210,6 +210,22 @@ class UiWiringMixin:
         self.templates_details_splitter = self._w(QSplitter, "templatesDetailsSplitter")
         self.templates_list = self._w(QListWidget, "templatesListWidget")
         self.template_desc_label = self._w(QLabel, "templateDescriptionLabel")
+        self.template_command_label = QLabel(trs("Command"), self._ui.templateDetailsGroupBox)
+        self.template_command_label.setObjectName("templateCommandLabel")
+        self.template_command_label.setProperty("_i18n_text", "Command")
+        self._ui.verticalLayout_6.addWidget(self.template_command_label)
+        self.template_command_preview = QPlainTextEdit(self._ui.templateDetailsGroupBox)
+        self.template_command_preview.setObjectName("templateCommandPreview")
+        self.template_command_preview.setReadOnly(True)
+        self.template_command_preview.setLineWrapMode(QPlainTextEdit.LineWrapMode.WidgetWidth)
+        self.template_command_preview.setMaximumHeight(150)
+        self.template_command_preview.setPlaceholderText(
+            trs("Select a preset to see its command.")
+        )
+        self.template_command_preview.setProperty(
+            "_i18n_placeholder", "Select a preset to see its command."
+        )
+        self._ui.verticalLayout_6.addWidget(self.template_command_preview)
         self.new_template_button = self._w(QPushButton, "newTemplateButton")
 
         self.cat_template_splitter = self._w(QSplitter, "catTemplateSplitter")
@@ -230,6 +246,9 @@ class UiWiringMixin:
             self._splitter_dots.extend(_install_splitter_dots(_spl))
 
         self.command_preview = self._w(QPlainTextEdit, "commandPreviewTextEdit")
+        # The preset command preview uses the same font/size as the main
+        # page's command preview.
+        self.template_command_preview.setFont(self.command_preview.font())
         self.command_preview.textChanged.connect(self._on_command_text_edited)
         self.command_preview.setContextMenuPolicy(Qt.CustomContextMenu)
         self.command_preview.customContextMenuRequested.connect(self._show_command_context_menu)
