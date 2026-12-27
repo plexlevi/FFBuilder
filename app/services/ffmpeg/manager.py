@@ -101,12 +101,20 @@ def _find_binary(name: str) -> str | None:
     if candidate.is_file():
         return str(candidate)
 
-    # 2. System PATH
+    # 2. System PATH (on Windows also re-read PATH from the registry, since
+    #    winget/choco/scoop modify PATH but the running process keeps the old one).
+    if _PLATFORM == "Windows":
+        refreshed_path = _windows_refreshed_path()
+        if refreshed_path:
+            os.environ["PATH"] = refreshed_path
+            found = shutil.which(name, path=refreshed_path)
+            if found:
+                return found
     found = shutil.which(name)
     if found:
         return found
 
-    # 3. macOS GUI app launchnál a Homebrew PATH gyakran hiányzik.
+    # 3. Ismert telepítési helyek (Homebrew, WinGet, Chocolatey, Scoop, ...)
     for known in _known_binary_locations(name):
         if os.path.isfile(known):
             return known
@@ -126,6 +134,66 @@ def _find_binary(name: str) -> str | None:
     return None
 
 
+def _windows_refreshed_path() -> str | None:
+    """Read current user/system PATH from the Windows registry.
+
+    Package managers update PATH, but an already running process does not see
+    the change until restart. Re-reading the registry lets the app find the
+    freshly installed ffmpeg/ffprobe immediately.
+    """
+    if _PLATFORM != "Windows":
+        return None
+    try:
+        import winreg
+
+        parts: list[str] = []
+        keys = (
+            (winreg.HKEY_CURRENT_USER, r"Environment"),
+            (winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment"),
+        )
+        for root, subkey in keys:
+            try:
+                with winreg.OpenKey(root, subkey) as key:
+                    value, _ = winreg.QueryValueEx(key, "Path")
+                    expanded = str(value or "")
+                    # Expand %VAR% (NT path variables) using the current env.
+                    expanded = re.sub(
+                        r"%([^%]+)%",
+                        lambda m: os.environ.get(m.group(1), m.group(0)),
+                        expanded,
+                    )
+                    expanded = os.path.expandvars(expanded)
+                    parts.extend(p for p in expanded.split(";") if p)
+            except OSError:
+                continue
+        parts.extend(p for p in os.environ.get("PATH", "").split(";") if p)
+        if not parts:
+            return None
+        return ";".join(dict.fromkeys(parts))
+    except Exception:
+        return None
+
+
+def _windows_known_binary_locations(name: str) -> list[str]:
+    exe_name = name if name.lower().endswith(".exe") else name + ".exe"
+    locations: list[str] = []
+    local = os.environ.get("LOCALAPPDATA", "")
+    if local:
+        locations.append(str(Path(local) / "Microsoft" / "WinGet" / "Links" / exe_name))
+        packages = Path(local) / "Microsoft" / "WinGet" / "Packages"
+        try:
+            if packages.is_dir():
+                for match in packages.glob(f"Gyan.FFmpeg*/**/bin/{exe_name}"):
+                    locations.append(str(match))
+        except Exception:
+            pass
+    program_data = os.environ.get("ProgramData", r"C:\ProgramData")
+    locations.append(str(Path(program_data) / "chocolatey" / "bin" / exe_name))
+    user_profile = os.environ.get("USERPROFILE", str(Path.home()))
+    locations.append(str(Path(user_profile) / "scoop" / "shims" / exe_name))
+    return locations
+
+
 def _known_binary_locations(name: str) -> list[str]:
     if _PLATFORM == "Darwin":
         return [
@@ -134,6 +202,8 @@ def _known_binary_locations(name: str) -> list[str]:
             f"/opt/homebrew/opt/ffmpeg/bin/{name}",
             f"/usr/local/opt/ffmpeg/bin/{name}",
         ]
+    if _PLATFORM == "Windows":
+        return _windows_known_binary_locations(name)
     return []
 
 
