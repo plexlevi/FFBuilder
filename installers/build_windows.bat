@@ -8,15 +8,15 @@ if exist "%SCRIPT_DIR%..\.venv\Scripts\python.exe" (
   exit /b %errorlevel%
 )
 
-where py >nul 2>nul
-if not errorlevel 1 (
-  py -3 "%SCRIPT_DIR%windows\build_installer.py" %*
-  exit /b %errorlevel%
-)
-
 where python >nul 2>nul
 if not errorlevel 1 (
   python "%SCRIPT_DIR%windows\build_installer.py" %*
+  exit /b %errorlevel%
+)
+
+where py >nul 2>nul
+if not errorlevel 1 (
+  py -3 "%SCRIPT_DIR%windows\build_installer.py" %*
   exit /b %errorlevel%
 )
 
