@@ -54,7 +54,36 @@ class HardwareProfile:
 def _detect_gpus_windows() -> List[GpuInfo]:
     gpus: List[GpuInfo] = []
 
-    # Fast path on most Windows machines.
+    # Fast, subprocess-free path: display adapter names from the registry.
+    try:
+        import winreg
+
+        class_key = r"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}"
+        seen: set[str] = set()
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, class_key) as key:
+            index = 0
+            while True:
+                try:
+                    subkey_name = winreg.EnumKey(key, index)
+                except OSError:
+                    break
+                index += 1
+                try:
+                    with winreg.OpenKey(key, subkey_name) as subkey:
+                        name, _ = winreg.QueryValueEx(subkey, "DriverDesc")
+                        name = str(name or "").strip()
+                        if name and name not in seen:
+                            seen.add(name)
+                            gpus.append(GpuInfo(vendor=_classify_vendor(name), name=name))
+                except OSError:
+                    continue
+    except Exception:
+        gpus = []
+
+    if gpus:
+        return gpus
+
+    # Fallback: wmic (older Windows).
     wmic_out = _run_fast(["wmic", "path", "win32_VideoController", "get", "Name", "/value"], timeout=2.5)
     if wmic_out:
         for line in wmic_out.splitlines():
@@ -67,7 +96,7 @@ def _detect_gpus_windows() -> List[GpuInfo]:
     if gpus:
         return gpus
 
-    # Fallback where wmic is unavailable.
+    # Last resort: PowerShell CIM query.
     ps_out = _run_fast(
         [
             "powershell",
@@ -75,7 +104,7 @@ def _detect_gpus_windows() -> List[GpuInfo]:
             "-Command",
             "Get-CimInstance Win32_VideoController | Select-Object -ExpandProperty Name",
         ],
-        timeout=4.0,
+        timeout=8.0,
     )
     if ps_out:
         for line in ps_out.splitlines():
@@ -161,15 +190,15 @@ def _build_candidate_options(os_name: str, gpus: List[GpuInfo]) -> List[HwaccelO
     vendors = {gpu.vendor for gpu in gpus}
     options: List[HwaccelOption] = []
 
-    if "nvidia" in vendors or os_name in ("windows", "linux"):
+    if "nvidia" in vendors:
         options.append(HwaccelOption("NVIDIA NVENC (CUDA)", "cuda", "h264_nvenc", "hevc_nvenc", "av1_nvenc", 10))
     if os_name == "macos":
         options.append(HwaccelOption("Apple VideoToolbox", "videotoolbox", "h264_videotoolbox", "hevc_videotoolbox", None, 11))
-    if "intel" in vendors or os_name in ("windows", "linux"):
+    if "intel" in vendors:
         options.append(HwaccelOption("Intel QuickSync (QSV)", "qsv", "h264_qsv", "hevc_qsv", "av1_qsv", 20))
-    if os_name == "windows" and ("amd" in vendors or not vendors):
+    if os_name == "windows" and "amd" in vendors:
         options.append(HwaccelOption("AMD AMF (D3D11VA)", "d3d11va", "h264_amf", "hevc_amf", "av1_amf", 15))
-    if os_name == "linux" and ("amd" in vendors or not vendors):
+    if os_name == "linux" and ("amd" in vendors or "intel" in vendors):
         options.append(HwaccelOption("AMD/Intel VAAPI", "vaapi", "h264_vaapi", "hevc_vaapi", None, 16))
 
     options.append(HwaccelOption("Szoftveres kódolás (CPU)", "", "libx264", "libx265", "libsvtav1", 100))

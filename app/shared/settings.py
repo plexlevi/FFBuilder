@@ -32,7 +32,7 @@ _DEFAULTS: dict = {
     "splitter_conversion_vertical": "400,300",
     "splitter_files_metadata": "133,349",
     "splitter_templates_details": "253,72",
-    "auto_apply_last_preset": False,
+    "auto_apply_last_preset": True,
     "last_used_preset_name": "",
     "last_open_dir": "",
     "auto_check_updates": True,

@@ -246,6 +246,9 @@ class UiWiringMixin:
             self._splitter_dots.extend(_install_splitter_dots(_spl))
 
         self.command_preview = self._w(QPlainTextEdit, "commandPreviewTextEdit")
+        # Do not leave the designer's hardcoded input.mp4/output.mp4 sample
+        # visible before a real command is generated.
+        self.command_preview.clear()
         # The preset command preview uses the same font/size as the main
         # page's command preview.
         self.template_command_preview.setFont(self.command_preview.font())

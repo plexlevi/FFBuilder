@@ -93,7 +93,12 @@ def compute_output_path_with_suffix(input_path: str, fmt: str, suffix: str | Non
                 return str(numbered)
             idx += 1
 
-    return str(p.parent / f"{p.stem}{suffix}.{fmt}")
+    result = p.parent / f"{p.stem}{suffix}.{fmt}"
+    # Never let an empty template suffix resolve to the input file itself
+    # (would silently overwrite the source on conversion).
+    if not suffix and str(result).lower() == str(p).lower():
+        result = p.parent / f"{p.stem}_converted.{fmt}"
+    return str(result)
 
 
 def _path_key(path: str | Path) -> str:

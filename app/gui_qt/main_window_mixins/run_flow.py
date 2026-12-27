@@ -254,15 +254,26 @@ class RunFlowMixin:
             )
         else:
             template = self._active_template()
-            if template is None:
-                return
-            cmd = expand_template_command(
-                template,
-                input_path=input_path,
-                output_path=output_path,
-                fallback_fmt=normalized_output_format(self.output_format_combo.currentText(), "mp4"),
-                ffprobe_bin=self._ffprobe_bin or "",
+            fallback_fmt = normalized_output_format(
+                self.output_format_combo.currentText(), "mp4"
             )
+            if template is None:
+                # No preset applied (e.g. "auto apply last preset" disabled):
+                # still generate a real command from the current input/output
+                # paths instead of leaving a stale placeholder in the preview.
+                cmd = build_default_visual_command(
+                    input_path=input_path,
+                    output_path=output_path,
+                    output_format=fallback_fmt,
+                )
+            else:
+                cmd = expand_template_command(
+                    template,
+                    input_path=input_path,
+                    output_path=output_path,
+                    fallback_fmt=fallback_fmt,
+                    ffprobe_bin=self._ffprobe_bin or "",
+                )
 
         self._set_command_text(cmd_macros.ensure_overwrite_flag(cmd))
         self._command_input_snapshot = input_path

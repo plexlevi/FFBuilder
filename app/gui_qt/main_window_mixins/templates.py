@@ -50,6 +50,7 @@ class TemplateCategoryMixin:
 
         target_cat_row = 0
         target_tmpl_row = 0
+        last_matched = False
         if last_name:
             for g_idx, t in enumerate(self._template_manager.templates):
                 if t.get("name") == last_name:
@@ -61,6 +62,7 @@ class TemplateCategoryMixin:
                         ):
                             if gi == g_idx:
                                 target_tmpl_row = local_row
+                                last_matched = True
                                 break
                     break
 
@@ -69,7 +71,10 @@ class TemplateCategoryMixin:
             self.templates_list.setCurrentRow(target_tmpl_row)
         elif self.templates_list.count() > 0:
             self.templates_list.setCurrentRow(0)
-        if settings.get("auto_apply_last_preset", True):
+        # Only auto-apply when the remembered preset actually exists; on a
+        # fresh install keep no active preset so the default command builder
+        # (with the real input/output paths) is used instead of a random one.
+        if settings.get("auto_apply_last_preset", True) and last_matched:
             self._apply_template()
         self._populate_preset_menu()
 
