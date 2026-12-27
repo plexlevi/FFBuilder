@@ -49,8 +49,10 @@ Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
 PrivilegesRequired=admin
-ArchitecturesAllowed=x64
-ArchitecturesInstallIn64BitMode=x64
+; x64compatible = native x64 Windows + Windows 11 on ARM (x64 emulation).
+; Plain "x64" in Inno Setup 6.3+ means strictly x64 OS and rejects ARM64 Windows 11.
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
