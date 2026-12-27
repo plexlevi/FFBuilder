@@ -122,7 +122,10 @@ def expand_output(cmd: str, output_path: str, fallback_fmt: str = "mp4") -> str:
     hogy a parancs-előnézetben látható legyen a várható kiterjesztés.
     """
     if output_path:
-        return re.sub(r"\{output\}(\.\w+)?", quote_if_needed(output_path), cmd)
+        quoted = quote_if_needed(output_path)
+        # Use a callable replacement so backslashes in Windows paths are not
+        # interpreted as regex replacement escapes (e.g. \\U -> bad escape).
+        return re.sub(r"\{output\}(\.\w+)?", lambda _match: quoted, cmd)
     return re.sub(r"\{output\}(\.\w+)?", f"{{output}}.{fallback_fmt}", cmd)
 
 

@@ -61,6 +61,11 @@ if __package__ in (None, ""):
     if str(project_root) not in sys.path:
         sys.path.insert(0, str(project_root))
 
+# On Windows, hide console windows spawned by internal subprocess calls
+# (ffprobe, ffmpeg analysis, hardware detection, package managers, ...).
+from app.shared.utils.subprocess_utils import install_windows_no_console_subprocess
+install_windows_no_console_subprocess()
+
 from app.gui_qt.main_window import MainWindow
 from app.gui_qt.dialogs.ffmpeg_installer_dialog import run_ffmpeg_installer_dialog
 from app.services.ffmpeg.manager import find_binaries
