@@ -66,3 +66,7 @@ pip-wheel-metadata/
 
 # Design mockups / screenshots
 mockups/
+
+# AI / development notes (kept locally, not tracked)
+ffbuilder_*.md
+progress_bar_*.md

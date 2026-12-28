@@ -499,8 +499,12 @@ class MainWindow(
     def _update_files_status_label(self) -> None:
         file_count = len(self.files)
         if file_count <= 0:
+            self.files_status_label.setProperty("i18n_template", "No files loaded")
+            self.files_status_label.setProperty("i18n_args", [])
             self.files_status_label.setText(trs("No files loaded"))
             return
+        self.files_status_label.setProperty("i18n_template", "{var} files loaded")
+        self.files_status_label.setProperty("i18n_args", [file_count])
         self.files_status_label.setText(trs("{var} files loaded").replace("{var}", str(file_count)))
 
     def _on_status_clear_timer(self) -> None:

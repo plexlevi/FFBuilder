@@ -6,6 +6,11 @@ In short: FFBuilder is an easy-to-use FFmpeg frontend with a batch conversion qu
 
 ## Table Of Contents
 
+- [Screenshots](#screenshots)
+- [Installation](#installation)
+  - [Windows — step by step](#windows--step-by-step)
+  - [macOS — step by step](#macos--step-by-step)
+  - [Developer run (from source)](#developer-run-from-source)
 - [FFmpeg GUI](#ffmpeg-gui)
 - [FFmpeg Queue and Multiple Files](#ffmpeg-queue-and-multiple-files)
 - [Features](#features)
@@ -15,10 +20,90 @@ In short: FFBuilder is an easy-to-use FFmpeg frontend with a batch conversion qu
 - [Who Is This For?](#who-is-this-for)
 - [Typical Workflow](#typical-workflow)
 - [Frequently Asked Questions](#frequently-asked-questions)
-- [Quick Start (Developer Run)](#quick-start-developer-run)
 - [Command Line Options](#command-line-options)
 - [Building The App](#building-the-app)
 - [Planned](#planned)
+
+## Screenshots
+
+**Easy mode — simple converter view with format tiles, quality slider, linked target bitrate and estimated output size**
+
+![FFBuilder Easy mode](docs/screenshots/easy-mode.png)
+
+**Easy mode — audio-only format (Video section collapses and becomes inactive)**
+
+![FFBuilder Easy mode audio only](docs/screenshots/easy-mode-audio.png)
+
+**Normal mode — Conversion tab with file metadata, preset selector and editable FFmpeg command preview**
+
+![FFBuilder Normal mode conversion](docs/screenshots/normal-mode.png)
+
+**Presets tab — categorized FFmpeg presets with description and command preview**
+
+![FFBuilder Presets tab](docs/screenshots/presets-tab.png)
+
+**Queue tab — batch conversion of multiple files with the FFmpeg queue**
+
+![FFBuilder Queue tab](docs/screenshots/queue-tab.png)
+
+## Installation
+
+FFBuilder is distributed as a ready-to-use installer on the [GitHub Releases](https://github.com/plexlevi/FFBuilder/releases) page. FFmpeg does **not** need to be installed manually: on first start FFBuilder detects that FFmpeg is missing and automatically installs it for you.
+
+### Windows — step by step
+
+1. Open the [latest release](https://github.com/plexlevi/FFBuilder/releases/latest) and download **`FFBuilder-<version>-windows-setup.exe`**.
+2. Run the downloaded `.exe`. If Windows SmartScreen shows a warning (the installer is not code-signed yet), click **More info** → **Run anyway**.
+3. Follow the installer wizard: choose the destination folder (default: `C:\Program Files\FFBuilder`), optionally enable the desktop icon, then click **Install**.
+4. At the end of the wizard, click **Finish** (with “Launch FFBuilder” enabled FFBuilder starts immediately).
+5. **FFmpeg installation on first start:** if FFmpeg/FFprobe is not found, FFBuilder opens the **FFmpeg installer** dialog and starts the installation automatically — no Start button needed.
+   - It first tries the system package manager (`winget install Gyan.FFmpeg`, then Chocolatey / Scoop).
+   - If that is not available, it downloads and extracts the FFmpeg binaries to:
+     `C:\Users\<username>\Documents\FFBuilder\binaries\windows\ffmpeg.exe` and `ffprobe.exe`.
+   - When the installation finishes, click **OK** in the success message; the installer dialog closes automatically and FFBuilder is ready to use.
+6. Updates: when a new version is available, click **Download** in the update dialog. FFBuilder downloads the new setup EXE with a progress bar, launches it, and closes itself so the installer can update the files.
+
+**Uninstall:** open *Settings → Apps → Installed apps* (or Start menu → *Uninstall FFBuilder*), select FFBuilder and click Uninstall.
+
+**Notes:**
+- Windows 11 on ARM is supported (the x64 build runs with Windows' built-in x64 emulation; the installer accepts both x64 and ARM64 Windows 11).
+- If you prefer, you can install FFmpeg yourself with `winget install Gyan.FFmpeg`; FFBuilder will find it automatically.
+
+### macOS — step by step
+
+1. Open the [latest release](https://github.com/plexlevi/FFBuilder/releases/latest) and download **`FFBuilder-<version>-macos.dmg`** (Apple Silicon / arm64 build).
+2. Double-click the `.dmg` to open it.
+3. Drag **FFBuilder.app** onto the **Applications** folder shortcut in the DMG window.
+4. Eject the DMG, then open **FFBuilder** from *Applications*.
+5. If macOS Gatekeeper blocks the first launch:
+   - Open *System Settings → Privacy & Security*, scroll down and click **Open Anyway** for FFBuilder, or
+   - Right-click FFBuilder.app in Finder and choose **Open**, or
+   - Run in Terminal once:
+     ```bash
+     xattr -dr com.apple.quarantine /Applications/FFBuilder.app
+     ```
+6. **FFmpeg installation on first start:** if FFmpeg/FFprobe is not found, the **FFmpeg installer** dialog opens and starts automatically.
+   - It first tries Homebrew (`brew install ffmpeg`) if available, then downloads the FFmpeg/FFprobe binaries to:
+     `~/Documents/FFBuilder/binaries/macos/`
+   - When it finishes, click **OK**; the installer dialog closes automatically.
+   - If you prefer, install FFmpeg manually with `brew install ffmpeg` — FFBuilder finds it in Homebrew's paths automatically.
+7. Updates: in the update dialog click **Download**. FFBuilder downloads the DMG with a progress bar, copies the new app to `/Applications` and relaunches automatically.
+
+### Developer run (from source)
+
+FFBuilder needs **FFmpeg** and **FFprobe** (available in `PATH`, or via Homebrew / the app's built-in FFmpeg installer).
+
+```bash
+python -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+python main.py
+```
+
+- macOS: `brew install ffmpeg` (optional, FFBuilder can also download it).
+- Windows: `winget install Gyan.FFmpeg` (optional, FFBuilder can also install/download it).
+
+Requirements: Python 3.10+ and PySide6 (see `requirements.txt`).
 
 ## FFmpeg GUI
 
@@ -144,19 +229,6 @@ FFmpeg itself is a command-line tool; FFBuilder provides a batch conversion queu
 ### Does FFBuilder work on Windows and macOS?
 
 Yes. FFBuilder is developed primarily for macOS (Apple Silicon) and Windows (including installers and an automatic FFmpeg installer). It uses PySide6 for the interface.
-
-## Quick Start (Developer Run)
-
-FFBuilder needs **FFmpeg** and **FFprobe** (available in `PATH`, or via Homebrew / the app's built-in FFmpeg installer).
-
-```bash
-python -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-python main.py
-```
-
-Requirements: Python 3.10+ and PySide6 (see `requirements.txt`).
 
 ## Command Line Options
 
