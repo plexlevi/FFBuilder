@@ -174,3 +174,17 @@ QLabel#easyInfoFileLabel, QLabel#easyStatusLabel {
 QLabel#easyGpuLabel {
     color: #a8a8a8;
 }
+
+/* Clearly muted disabled controls (e.g. bitrate for PCM/FLAC) */
+QComboBox:disabled, QLineEdit:disabled, QPlainTextEdit:disabled {
+    background: #303030;
+    color: #6f6f6f;
+    border-color: #3a3a3a;
+}
+QCheckBox:disabled, QLabel:disabled, QPushButton:disabled {
+    color: #6f6f6f;
+}
+QPushButton:disabled {
+    background: #333333;
+    border-color: #3a3a3a;
+}
