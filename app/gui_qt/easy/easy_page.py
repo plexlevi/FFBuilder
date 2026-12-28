@@ -76,6 +76,7 @@ class _EasySection(QFrame):
         self.header_button.setObjectName("easySectionHeader")
         self.header_button.setText(trs(title_source))
         self.header_button.setProperty("_i18n_text", title_source)
+        self._was_expanded = bool(expanded)
         self.header_button.setCheckable(True)
         self.header_button.setChecked(expanded)
         self.header_button.setToolButtonStyle(
@@ -103,6 +104,26 @@ class _EasySection(QFrame):
         self.header_button.setArrowType(
             Qt.ArrowType.DownArrow if checked else Qt.ArrowType.RightArrow
         )
+
+    def set_available(self, available: bool) -> None:
+        """Enable/disable the whole section; disabled sections are collapsed."""
+        available = bool(available)
+        if not available:
+            self._was_expanded = self.header_button.isChecked()
+            self.header_button.blockSignals(True)
+            self.header_button.setChecked(False)
+            self.header_button.blockSignals(False)
+            self._on_toggled(False)
+            self.header_button.setEnabled(False)
+            self.content.setEnabled(False)
+        else:
+            self.header_button.setEnabled(True)
+            self.content.setEnabled(True)
+            expand = getattr(self, "_was_expanded", True)
+            self.header_button.blockSignals(True)
+            self.header_button.setChecked(expand)
+            self.header_button.blockSignals(False)
+            self._on_toggled(expand)
 
     def add_row(self, label_source: str, widget: QWidget, *, label_width: int = 110) -> QWidget:
         row = QWidget(self.content)
@@ -278,6 +299,7 @@ class EasyPage(QWidget):
 
         # --- Video section
         video_section = _EasySection("Video", inspector)
+        self.video_section = video_section
         self.video_codec_combo = self._combo(video_section, "Codec")
         self.resolution_combo = self._combo(video_section, "Resolution")
         self.fps_combo = self._combo(video_section, "FPS")
@@ -798,6 +820,9 @@ class EasyPage(QWidget):
     def set_controls_enabled(self, **flags: bool) -> None:
         self._enabled_flags.update({k: bool(v) for k, v in flags.items()})
         self._refresh_controls()
+
+    def set_video_section_enabled(self, enabled: bool) -> None:
+        self.video_section.set_available(bool(enabled))
 
     def set_has_files(self, has_files: bool) -> None:
         has_files = bool(has_files)

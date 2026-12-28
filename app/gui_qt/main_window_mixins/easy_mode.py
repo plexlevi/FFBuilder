@@ -660,6 +660,7 @@ class EasyModeMixin:
         self._update_command_mode_visual()
         self._update_preset_button_text()
         self._update_easy_option_states(preset, options)
+        self.easy_page.set_video_section_enabled(preset.is_video)
         self.easy_page.set_output_path_text(self.output_path_line.text())
         self._update_easy_filename_pattern()
         self._update_easy_estimate()
