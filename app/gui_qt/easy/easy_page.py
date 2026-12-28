@@ -134,9 +134,6 @@ class EasyPage(QWidget):
     target_bitrate_changed = Signal(str)
     speed_changed = Signal(str)
     profile_changed = Signal(str)
-    pix_fmt_changed = Signal(str)
-    depth_changed = Signal(str)
-    gop_changed = Signal(str)
     audio_codec_changed = Signal(str)
     audio_bitrate_changed = Signal(str)
     channels_changed = Signal(str)
@@ -244,17 +241,7 @@ class EasyPage(QWidget):
         self.file_list.setTextElideMode(Qt.TextElideMode.ElideMiddle)
         self.file_list.setMinimumWidth(0)
         self.file_list.currentRowChanged.connect(self._on_current_row_changed)
-        left_layout.addWidget(self.file_list, 3)
-
-        self.drop_zone = self._source_button(
-            "Drag files here\nor click to browse", "easyDropZone", left
-        )
-        self.drop_zone.setMinimumHeight(120)
-        self.drop_zone.setSizePolicy(
-            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding
-        )
-        self.drop_zone.clicked.connect(self.browse_requested.emit)
-        left_layout.addWidget(self.drop_zone, 2)
+        left_layout.addWidget(self.file_list, 1)
 
         self.info_strip = QFrame(left)
         self.info_strip.setObjectName("easyInfoStrip")
@@ -320,9 +307,6 @@ class EasyPage(QWidget):
         self.bitrate_combo = self._combo(video_section, "Target bitrate")
         self.speed_combo = self._combo(video_section, "Speed")
         self.profile_combo = self._combo(video_section, "Profile")
-        self.pix_fmt_combo = self._combo(video_section, "Pixel format")
-        self.gop_combo = self._combo(video_section, "Keyframe")
-        self.depth_combo = self._combo(video_section, "Color depth")
         inspector_layout.addWidget(video_section)
 
         # --- Audio section
@@ -430,9 +414,6 @@ class EasyPage(QWidget):
             (self.bitrate_combo, self.target_bitrate_changed),
             (self.speed_combo, self.speed_changed),
             (self.profile_combo, self.profile_changed),
-            (self.pix_fmt_combo, self.pix_fmt_changed),
-            (self.gop_combo, self.gop_changed),
-            (self.depth_combo, self.depth_changed),
             (self.audio_codec_combo, self.audio_codec_changed),
             (self.audio_bitrate_combo, self.audio_bitrate_changed),
             (self.channels_combo, self.channels_changed),
@@ -450,9 +431,6 @@ class EasyPage(QWidget):
             "target_bitrate": self.bitrate_combo,
             "speed": self.speed_combo,
             "profile": self.profile_combo,
-            "pix_fmt": self.pix_fmt_combo,
-            "gop": self.gop_combo,
-            "depth": self.depth_combo,
             "audio_codec": self.audio_codec_combo,
             "audio_bitrate": self.audio_bitrate_combo,
             "channels": self.channels_combo,
@@ -648,13 +626,43 @@ class EasyPage(QWidget):
         self._populate_combo(self.fps_combo, options, current_id)
 
     def populate_video_bitrates(self, options, current_id: str) -> None:
+        self._base_bitrate_ids = {str(data) for _label, data in options}
         self._populate_combo(self.bitrate_combo, options, current_id)
+        if str(current_id or "").isdigit() and self.bitrate_combo.findData(current_id) < 0:
+            self._ensure_custom_bitrate_item(int(current_id))
+
+    def _ensure_custom_bitrate_item(self, kbps: int) -> None:
+        kbps = max(1, int(kbps))
+        data = str(kbps)
+        idx = self.bitrate_combo.findData(data)
+        self._populating_combos = True
+        try:
+            if idx < 0:
+                # Remove obsolete custom entries, keep the base list intact.
+                for i in reversed(range(self.bitrate_combo.count())):
+                    if str(self.bitrate_combo.itemData(i)) not in self._base_bitrate_ids:
+                        self.bitrate_combo.removeItem(i)
+                insert_pos = self.bitrate_combo.count()
+                for i in range(1, self.bitrate_combo.count()):
+                    try:
+                        if int(self.bitrate_combo.itemData(i)) > kbps:
+                            insert_pos = i
+                            break
+                    except (TypeError, ValueError):
+                        continue
+                self.bitrate_combo.insertItem(insert_pos, f"{kbps} kbps", data)
+                idx = insert_pos
+            if idx >= 0:
+                self.bitrate_combo.setCurrentIndex(idx)
+        finally:
+            self._populating_combos = False
+        self._refresh_controls()
+
+    def set_bitrate_kbps(self, kbps: int) -> None:
+        self._ensure_custom_bitrate_item(kbps)
 
     def populate_speeds(self, options, current_id: str) -> None:
         self._populate_combo(self.speed_combo, options, current_id)
-
-    def populate_gops(self, options, current_id: str) -> None:
-        self._populate_combo(self.gop_combo, options, current_id)
 
     def populate_audio_bitrates(self, options, current_id: str) -> None:
         self._populate_combo(self.audio_bitrate_combo, options, current_id)
@@ -668,35 +676,11 @@ class EasyPage(QWidget):
     def populate_audio_tracks(self, options, current_id: str) -> None:
         self._populate_combo(self.audio_tracks_combo, options, current_id)
 
-    def sync_depth_from_pix_fmt(self, depth_id: str) -> None:
-        self._populating_combos = True
-        try:
-            idx = self.depth_combo.findData(depth_id)
-            if idx >= 0:
-                self.depth_combo.setCurrentIndex(idx)
-        finally:
-            self._populating_combos = False
-
-    def sync_pix_fmt_from_depth(self, pix_fmt_id: str) -> None:
-        self._populating_combos = True
-        try:
-            idx = self.pix_fmt_combo.findData(pix_fmt_id)
-            if idx >= 0:
-                self.pix_fmt_combo.setCurrentIndex(idx)
-        finally:
-            self._populating_combos = False
-
     def set_video_codec_options(self, options, current_id: str) -> None:
         self._populate_combo(self.video_codec_combo, options, current_id)
 
     def set_profile_options(self, options, current_id: str) -> None:
         self._populate_combo(self.profile_combo, options, current_id)
-
-    def set_pix_fmt_options(self, options, current_id: str) -> None:
-        self._populate_combo(self.pix_fmt_combo, options, current_id)
-
-    def set_depth_options(self, options, current_id: str) -> None:
-        self._populate_combo(self.depth_combo, options, current_id)
 
     def set_audio_codec_options(self, options, current_id: str) -> None:
         self._populate_combo(self.audio_codec_combo, options, current_id)
@@ -718,15 +702,6 @@ class EasyPage(QWidget):
 
     def current_profile(self) -> str:
         return self._combo_value(self.profile_combo, "auto")
-
-    def current_pix_fmt(self) -> str:
-        return self._combo_value(self.pix_fmt_combo, "yuv420p")
-
-    def current_depth(self) -> str:
-        return self._combo_value(self.depth_combo, "8")
-
-    def current_gop(self) -> str:
-        return self._combo_value(self.gop_combo, "auto")
 
     def current_audio_codec(self) -> str:
         return self._combo_value(self.audio_codec_combo, "")
@@ -857,7 +832,6 @@ class EasyPage(QWidget):
 
         self.browse_button.setEnabled(not running)
         self.clear_button.setEnabled(not running and self._has_files)
-        self.drop_zone.setEnabled(not running)
         self.browse_output_button.setEnabled(not running)
         for button in self._tile_buttons.values():
             button.setEnabled(not running)

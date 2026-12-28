@@ -24,7 +24,6 @@ from app.gui_qt.easy import (
     EASY_AUDIO_TRACK_OPTIONS,
     EASY_FORMAT_TILES,
     EASY_FPS_OPTIONS,
-    EASY_GOP_OPTIONS,
     EASY_RESOLUTIONS,
     EASY_SAMPLE_RATE_OPTIONS,
     EASY_SPEED_OPTIONS,
@@ -35,14 +34,14 @@ from app.gui_qt.easy import (
     audio_codec_options,
     build_preset_command,
     default_audio_codec,
-    depth_options,
     estimate_output_bytes,
+    estimate_quality_bitrate_kbps,
     format_estimated_size,
-    pixel_format_options,
     preset_by_id,
     preset_for_codec,
     preset_to_template,
     profile_options,
+    quality_for_bitrate_kbps,
     tile_preset_id,
     video_codecs_for_preset,
 )
@@ -99,9 +98,6 @@ class EasyModeMixin:
         self.easy_page.populate_speeds(
             EASY_SPEED_OPTIONS, str(settings.get("easy_speed", "") or "auto")
         )
-        self.easy_page.populate_gops(
-            EASY_GOP_OPTIONS, str(settings.get("easy_gop", "") or "auto")
-        )
         self.easy_page.populate_audio_bitrates(
             EASY_AUDIO_BITRATE_OPTIONS,
             str(settings.get("easy_audio_bitrate", "") or "auto"),
@@ -150,9 +146,6 @@ class EasyModeMixin:
         )
         self.easy_page.speed_changed.connect(self._on_easy_speed_changed)
         self.easy_page.profile_changed.connect(self._on_easy_profile_changed)
-        self.easy_page.pix_fmt_changed.connect(self._on_easy_pix_fmt_changed)
-        self.easy_page.depth_changed.connect(self._on_easy_depth_changed)
-        self.easy_page.gop_changed.connect(self._on_easy_gop_changed)
         self.easy_page.audio_codec_changed.connect(self._on_easy_audio_codec_changed)
         self.easy_page.audio_bitrate_changed.connect(self._on_easy_audio_bitrate_changed)
         self.easy_page.channels_changed.connect(self._on_easy_channels_changed)
@@ -174,9 +167,6 @@ class EasyModeMixin:
             self.easy_page.bitrate_combo,
             self.easy_page.speed_combo,
             self.easy_page.profile_combo,
-            self.easy_page.pix_fmt_combo,
-            self.easy_page.gop_combo,
-            self.easy_page.depth_combo,
             self.easy_page.audio_codec_combo,
             self.easy_page.audio_bitrate_combo,
             self.easy_page.channels_combo,
@@ -417,13 +407,24 @@ class EasyModeMixin:
         settings_manager.save_settings({"easy_resolution": data})
         self._reapply_easy_preset_if_active()
 
-    def _on_easy_quality_changed(self, _value: int) -> None:
+    def _on_easy_quality_changed(self, value: int) -> None:
+        preset = preset_by_id(self.easy_page.current_preset_id())
+        if preset.supports_quality:
+            kbps = estimate_quality_bitrate_kbps(
+                preset, value, self._easy_reference_height()
+            )
+            self.easy_page.set_bitrate_kbps(kbps)
         self._reapply_easy_preset_if_active()
         self._update_easy_estimate()
         self._easy_quality_save_timer.start()
 
     def _save_easy_quality(self) -> None:
-        settings_manager.save_settings({"easy_quality": self.easy_page.current_quality()})
+        settings_manager.save_settings(
+            {
+                "easy_quality": self.easy_page.current_quality(),
+                "easy_video_bitrate": self.easy_page.current_target_bitrate(),
+            }
+        )
 
     def _on_easy_fps_changed(self, data: str) -> None:
         settings_manager.save_settings({"easy_fps": data})
@@ -440,7 +441,15 @@ class EasyModeMixin:
 
     def _on_easy_target_bitrate_changed(self, data: str) -> None:
         settings_manager.save_settings({"easy_video_bitrate": data})
+        preset = preset_by_id(self.easy_page.current_preset_id())
+        if str(data).isdigit() and preset.supports_quality:
+            quality = quality_for_bitrate_kbps(
+                preset, int(data), self._easy_reference_height()
+            )
+            self.easy_page.set_quality(quality)
+            settings_manager.save_settings({"easy_quality": quality})
         self._reapply_easy_preset_if_active()
+        self._update_easy_estimate()
 
     def _on_easy_speed_changed(self, data: str) -> None:
         settings_manager.save_settings({"easy_speed": data})
@@ -448,27 +457,6 @@ class EasyModeMixin:
 
     def _on_easy_profile_changed(self, data: str) -> None:
         settings_manager.save_settings({"easy_profile": data})
-        if data == "main10":
-            settings_manager.save_settings({"easy_depth": "10", "easy_pix_fmt": "yuv420p10le"})
-            self.easy_page.sync_depth_from_pix_fmt("10")
-        self._reapply_easy_preset_if_active()
-
-    def _on_easy_pix_fmt_changed(self, data: str) -> None:
-        settings_manager.save_settings({"easy_pix_fmt": data})
-        depth = "10" if data == "yuv420p10le" else "8"
-        settings_manager.save_settings({"easy_depth": depth})
-        self.easy_page.sync_depth_from_pix_fmt(depth)
-        self._reapply_easy_preset_if_active()
-
-    def _on_easy_depth_changed(self, data: str) -> None:
-        settings_manager.save_settings({"easy_depth": data})
-        pix = "yuv420p10le" if data == "10" else "yuv420p"
-        settings_manager.save_settings({"easy_pix_fmt": pix})
-        self.easy_page.sync_pix_fmt_from_depth(pix)
-        self._reapply_easy_preset_if_active()
-
-    def _on_easy_gop_changed(self, data: str) -> None:
-        settings_manager.save_settings({"easy_gop": data})
         self._reapply_easy_preset_if_active()
 
     def _on_easy_audio_codec_changed(self, data: str) -> None:
@@ -541,9 +529,6 @@ class EasyModeMixin:
             target_bitrate=page.current_target_bitrate(),
             speed=page.current_speed(),
             profile=page.current_profile(),
-            pixel_format=page.current_pix_fmt(),
-            color_depth=page.current_depth(),
-            gop=page.current_gop(),
             audio_codec=page.current_audio_codec(),
             audio_bitrate=page.current_audio_bitrate(),
             audio_channels=page.current_channels(),
@@ -601,36 +586,19 @@ class EasyModeMixin:
         current_prof = saved_prof if saved_prof in prof_ids else "auto"
         page.set_profile_options(prof_opts, current_prof)
 
-        # Pixel format + depth
-        depth_opts = depth_options(preset)
-        depth_ids = [did for _lbl, did in depth_opts]
-        saved_depth = str(settings.get("easy_depth", "") or "8")
-        if preset.kind == "hevc" and current_prof == "main10":
-            saved_depth = "10"
-        current_depth = saved_depth if saved_depth in depth_ids else depth_ids[0]
-        pix_opts = pixel_format_options(preset)
-        pix_ids = [pid for _lbl, pid in pix_opts]
-        wanted_pix = "yuv420p10le" if current_depth == "10" else "yuv420p"
-        current_pix = wanted_pix if wanted_pix in pix_ids else pix_ids[0]
-        page.set_depth_options(depth_opts, current_depth)
-        page.set_pix_fmt_options(pix_opts, current_pix)
 
     def _update_easy_option_states(self, preset, options: EasyEncodeOptions) -> None:
         codec_id = options.audio_codec or default_audio_codec(preset)
         lossless = codec_id in ("pcm_s16le", "pcm_s24le", "flac")
         no_audio = codec_id == "no_audio"
-        fixed_bitrate = str(options.target_bitrate or "auto") != "auto"
         self.easy_page.set_controls_enabled(
             video_codec=preset.is_video,
             resolution=preset.is_video,
             fps=preset.is_video,
-            quality=preset.supports_quality and not fixed_bitrate,
+            quality=preset.supports_quality,
             target_bitrate=preset.supports_bitrate,
             speed=preset.kind in ("h264", "hevc", "vp9"),
             profile=preset.kind in ("h264", "hevc"),
-            pix_fmt=preset.kind == "hevc",
-            depth=preset.kind == "hevc",
-            gop=preset.is_video,
             audio_codec=True,
             audio_bitrate=not lossless and not no_audio,
             channels=not no_audio,
@@ -647,6 +615,18 @@ class EasyModeMixin:
         self.easy_page.set_current_preset(preset.id)
         target = self._easy_encoding_target()
         self._sync_easy_dynamic_combos(preset, target)
+        # When the preset (codec) changes and a numeric target bitrate is set,
+        # move the quality slider to the matching position for the new codec.
+        prev_preset_id = getattr(self, "_easy_applied_preset_id", None)
+        if preset.supports_quality and preset.id != prev_preset_id:
+            raw_bitrate = self.easy_page.current_target_bitrate()
+            if str(raw_bitrate).isdigit():
+                quality = quality_for_bitrate_kbps(
+                    preset, int(raw_bitrate), self._easy_reference_height()
+                )
+                self.easy_page.set_quality(quality)
+                settings_manager.save_settings({"easy_quality": quality})
+        self._easy_applied_preset_id = preset.id
         options = self._easy_options()
         ref_h = self._easy_reference_height()
         command = build_preset_command(

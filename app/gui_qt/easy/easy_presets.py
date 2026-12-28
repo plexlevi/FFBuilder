@@ -391,7 +391,6 @@ def profile_options(preset: EasyPreset) -> tuple[tuple[str, str], ...]:
         return (
             ("Auto", "auto"),
             ("Main", "main"),
-            ("Main10", "main10"),
         )
     if preset.kind == "prores":
         return (("ProRes 422", "auto"),)
@@ -500,16 +499,60 @@ def _trimmed_duration(options: EasyEncodeOptions, duration: float) -> float:
     return max(0.0, end_val - start_val)
 
 
+def _quality_bitrate_mbps(codec: str, q: float) -> float:
+    if codec == "hevc":
+        return 0.5 + (q ** 1.4) * 7.0
+    if codec == "vp9":
+        return 0.6 + (q ** 1.4) * 8.0
+    return 0.8 + (q ** 1.4) * 11.2
+
+
+def _bitrate_model_parts(codec: str) -> tuple[float, float]:
+    if codec == "hevc":
+        return 0.5, 7.0
+    if codec == "vp9":
+        return 0.6, 8.0
+    return 0.8, 11.2
+
+
 def estimate_video_bitrate_bps(codec: str, quality: float, reference_height: float) -> int:
-    """Target video bitrate for quality-slider driven (GPU) encoding."""
+    """Target video bitrate for quality-slider driven encoding."""
     q = _clamp_quality(quality) / 100.0
     height = float(reference_height or 1080.0)
     pixel_ratio = max(0.18, (height / 1080.0) ** 2)
-    if codec == "hevc":
-        mbps = 0.5 + (q ** 1.4) * 7.0
-    else:
-        mbps = 0.8 + (q ** 1.4) * 11.2
-    return int(mbps * 1_000_000 * pixel_ratio)
+    return int(_quality_bitrate_mbps(codec, q) * 1_000_000 * pixel_ratio)
+
+
+def estimate_quality_bitrate_kbps(
+    preset: EasyPreset,
+    quality: float,
+    reference_height: float,
+) -> int:
+    """Approximate target bitrate (kbps) for the quality slider position."""
+    if not preset.supports_bitrate:
+        return 0
+    codec = preset.kind if preset.kind in ("h264", "hevc", "vp9") else "h264"
+    return max(100, int(round(estimate_video_bitrate_bps(codec, quality, reference_height) / 1000)))
+
+
+def quality_for_bitrate_kbps(
+    preset: EasyPreset,
+    kbps: float,
+    reference_height: float,
+) -> int:
+    """Inverse of estimate_quality_bitrate_kbps: slider position for a bitrate."""
+    if not preset.supports_bitrate:
+        return 60
+    codec = preset.kind if preset.kind in ("h264", "hevc", "vp9") else "h264"
+    height = float(reference_height or 1080.0)
+    pixel_ratio = max(0.18, (height / 1080.0) ** 2)
+    try:
+        mbps = max(0.0, float(kbps)) / 1000.0 / pixel_ratio
+    except (TypeError, ValueError):
+        return 60
+    base, span = _bitrate_model_parts(codec)
+    q = ((mbps - base) / span) ** (1.0 / 1.4) if mbps > base else 0.0
+    return _clamp_quality(q * 100.0)
 
 
 def _target_bitrate_kbps(options: EasyEncodeOptions) -> int | None:
