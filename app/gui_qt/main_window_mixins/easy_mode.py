@@ -999,6 +999,15 @@ class EasyModeMixin:
             "resolution": self._clean_meta(info.get("resolution", "")),
             "fps": self._clean_meta(info.get("fps", "")),
         }
+        video_bitrate = self._clean_meta(info.get("video_bitrate", ""))
+        if video_bitrate.lower().startswith("n/a"):
+            video_bitrate = ""
+        if not video_bitrate:
+            total_bitrate = self._clean_meta(info.get("bitrate", ""))
+            if total_bitrate.lower().startswith("n/a"):
+                total_bitrate = ""
+            video_bitrate = total_bitrate
+        meta["video_bitrate"] = video_bitrate
         raw_audio = self._clean_meta(info.get("audio", ""))
         no_audio = raw_audio.lower() == "no audio"
         if raw_audio:

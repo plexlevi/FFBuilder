@@ -126,7 +126,7 @@ class _EasySection(QFrame):
             self.header_button.blockSignals(False)
             self._on_toggled(expand)
 
-    def add_row(self, label_source: str, widget: QWidget, *, label_width: int = 175) -> QWidget:
+    def add_row(self, label_source: str, widget: QWidget, *, label_width: int = 185) -> QWidget:
         row = QWidget(self.content)
         row.setObjectName("easyRow")
         row_layout = QHBoxLayout(row)
@@ -833,7 +833,7 @@ class EasyPage(QWidget):
         self._set_row_label(vs, "Resolution", meta.get("resolution", ""))
         self._set_row_label(vs, "FPS", meta.get("fps", ""))
         self._set_row_label(vs, "Quality", "")
-        self._set_row_label(vs, "Target bitrate", "")
+        self._set_row_label(vs, "Target bitrate", meta.get("video_bitrate", ""))
         self._set_row_label(vs, "Speed", "")
         self._set_row_label(vs, "Profile", "")
 
