@@ -990,6 +990,44 @@ class EasyModeMixin:
             rows.append((name, " · ".join(p for p in parts if p)))
         return rows
 
+    def _easy_source_metadata(self) -> dict[str, str]:
+        info = self.current_file_info or {}
+        if not info:
+            return {}
+        meta: dict[str, str] = {
+            "codec": self._clean_meta(info.get("codec", "")),
+            "resolution": self._clean_meta(info.get("resolution", "")),
+            "fps": self._clean_meta(info.get("fps", "")),
+        }
+        raw_audio = self._clean_meta(info.get("audio", ""))
+        no_audio = raw_audio.lower() == "no audio"
+        if raw_audio:
+            if no_audio:
+                meta["audio_codec"] = trs("No audio")
+            else:
+                meta["audio_codec"] = raw_audio.split(",", 1)[0].strip()
+        if not no_audio:
+            def _clean_audio(value: object) -> str:
+                text = self._clean_meta(value)
+                if text.lower().startswith("n/a"):
+                    return ""
+                return text
+            meta["audio_bitrate"] = _clean_audio(info.get("audio_bitrate", ""))
+            meta["audio_channels"] = (
+                _clean_audio(info.get("audio_channel_layout", ""))
+                or _clean_audio(info.get("audio_channels", ""))
+            )
+            meta["audio_sample_rate"] = _clean_audio(info.get("audio_sample_rate", ""))
+        try:
+            duration = float(info.get("__duration_seconds", 0.0) or 0.0)
+        except (TypeError, ValueError):
+            duration = 0.0
+        if duration > 0:
+            meta["duration"] = self._fmt_duration(duration)
+        else:
+            meta["duration"] = self._clean_meta(info.get("duration", ""))
+        return meta
+
     def _sync_easy_state(self) -> None:
         if not hasattr(self, "easy_page"):
             return
@@ -1002,6 +1040,7 @@ class EasyModeMixin:
         rows = self._easy_file_rows()
         current_row = self.files_list_widget.currentRow()
         self.easy_page.set_files(rows, current_row)
+        self.easy_page.set_source_metadata(self._easy_source_metadata())
 
         # Keep the Easy output field in sync with the engine's output path.
         if not self.easy_page.output_path_edit.hasFocus():

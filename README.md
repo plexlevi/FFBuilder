@@ -244,10 +244,10 @@ Yes. FFBuilder is developed primarily for macOS (Apple Silicon) and Windows (inc
 
 ```bash
 cd FFBuilder
-RELEASE_AUTOMATION=off VERSION=1.5.13 bash installers/build_macos.sh
+RELEASE_AUTOMATION=off VERSION=1.5.14 bash installers/build_macos.sh
 ```
 
-The result is `dist/FFBuilder.app` and `dist/FFBuilder-1.5.13-macos.dmg`.
+The result is `dist/FFBuilder.app` and `dist/FFBuilder-1.5.14-macos.dmg`.
 
 ### Windows
 
@@ -263,7 +263,7 @@ installers\build_windows.bat
 The script reads the version from `app/shared/version.py` (or the `VERSION` environment variable), installs the Python dependencies and PyInstaller, builds the application with its icon and version info, then compiles the Inno Setup installer:
 
 - `dist\FFBuilder\FFBuilder.exe` — application folder
-- `dist\FFBuilder-1.5.13-windows-setup.exe` — installer
+- `dist\FFBuilder-1.5.14-windows-setup.exe` — installer
 
 You can also run the **Build Windows Installer (manual)** GitHub Actions workflow to build the installer in CI and download it as an artifact. Release tags (`v*`) build both the macOS DMG and the Windows installer and attach them to the GitHub Release.
 

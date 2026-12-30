@@ -126,7 +126,7 @@ class _EasySection(QFrame):
             self.header_button.blockSignals(False)
             self._on_toggled(expand)
 
-    def add_row(self, label_source: str, widget: QWidget, *, label_width: int = 190) -> QWidget:
+    def add_row(self, label_source: str, widget: QWidget, *, label_width: int = 175) -> QWidget:
         row = QWidget(self.content)
         row.setObjectName("easyRow")
         row_layout = QHBoxLayout(row)
@@ -185,6 +185,8 @@ class EasyPage(QWidget):
         self._has_files = False
         self._enabled_flags: dict[str, bool] = {}
         self._control_map: dict[str, QWidget] = {}
+        self._base_bitrate_ids: set[str] = set()
+        self._source_meta: dict[str, str] = {}
         self._build_ui()
 
     # ------------------------------------------------------------------ helpers
@@ -815,35 +817,38 @@ class EasyPage(QWidget):
             label.setText(text)
         label.setProperty("_i18n_text", text)
 
+    def set_source_metadata(self, meta: dict) -> None:
+        clean = {str(k): str(v or "").strip() for k, v in (meta or {}).items()}
+        if clean == self._source_meta:
+            return
+        self._source_meta = clean
+        self._update_row_labels()
+
     def _update_row_labels(self) -> None:
+        meta = self._source_meta
         vs = self.video_section
-        codec_text = self.video_codec_combo.currentText().strip() if self.video_codec_combo.count() else ""
-        if " (" in codec_text:
-            codec_text = codec_text.split(" (", 1)[0]
-        self._set_row_label(vs, "Codec", codec_text)
-        self._set_row_label(vs, "Resolution", self.resolution_combo.currentText())
-        self._set_row_label(vs, "FPS", self.fps_combo.currentText())
-        self._set_row_label(vs, "Quality", f"{self.quality_slider.value()}%")
-        self._set_row_label(vs, "Target bitrate", self.bitrate_combo.currentText())
-        self._set_row_label(vs, "Speed", self.speed_combo.currentText())
-        self._set_row_label(vs, "Profile", self.profile_combo.currentText())
+        # Video section: show metadata of the opened video next to the matching
+        # labels; setting-only rows stay plain.
+        self._set_row_label(vs, "Codec", meta.get("codec", ""))
+        self._set_row_label(vs, "Resolution", meta.get("resolution", ""))
+        self._set_row_label(vs, "FPS", meta.get("fps", ""))
+        self._set_row_label(vs, "Quality", "")
+        self._set_row_label(vs, "Target bitrate", "")
+        self._set_row_label(vs, "Speed", "")
+        self._set_row_label(vs, "Profile", "")
 
         aus = self.audio_section
-        self._set_row_label(aus, "Audio codec", self.audio_codec_combo.currentText())
-        self._set_row_label(aus, "Bitrate", self.audio_bitrate_combo.currentText())
-        self._set_row_label(aus, "Channels", self.channels_combo.currentText())
-        self._set_row_label(aus, "Sample rate", self.sample_rate_combo.currentText())
-        self._set_row_label(aus, "Volume", trs("On") if self.loudnorm_check.isChecked() else trs("Off"))
-        self._set_row_label(aus, "Audio tracks", self.audio_tracks_combo.currentText())
+        self._set_row_label(aus, "Audio codec", meta.get("audio_codec", ""))
+        self._set_row_label(aus, "Bitrate", meta.get("audio_bitrate", ""))
+        self._set_row_label(aus, "Channels", meta.get("audio_channels", ""))
+        self._set_row_label(aus, "Sample rate", meta.get("audio_sample_rate", ""))
+        self._set_row_label(aus, "Volume", "")
+        self._set_row_label(aus, "Audio tracks", "")
 
         ts = self.trim_section
-        self._set_row_label(ts, "Trim start", self.trim_start_edit.text().strip() or "00:00:00")
-        self._set_row_label(ts, "Trim end", self.trim_end_edit.text().strip() or "00:00:00")
-        self._set_row_label(
-            ts,
-            "Duration",
-            trs("Full length") if self.full_length_check.isChecked() else trs("Custom"),
-        )
+        self._set_row_label(ts, "Trim start", "")
+        self._set_row_label(ts, "Trim end", "")
+        self._set_row_label(ts, "Duration", meta.get("duration", ""))
 
     def set_controls_enabled(self, **flags: bool) -> None:
         self._enabled_flags.update({k: bool(v) for k, v in flags.items()})
