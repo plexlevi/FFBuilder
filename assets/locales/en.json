@@ -424,5 +424,10 @@
   "— (audio only)": "— (audio only)",
   "Original": "Original",
   "Select a preset to see its command.": "Select a preset to see its command.",
-  "Start queue automatically when a conversion is running": "Start queue automatically when a conversion is running"
+  "Start queue automatically when a conversion is running": "Start queue automatically when a conversion is running",
+  "On": "On",
+  "Off": "Off",
+  "Custom": "Custom",
+  "Trim start": "Trim start",
+  "Trim end": "Trim end"
 }

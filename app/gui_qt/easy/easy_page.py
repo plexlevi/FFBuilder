@@ -68,6 +68,7 @@ class _EasySection(QFrame):
     def __init__(self, title_source: str, parent: QWidget | None = None, *, expanded: bool = True) -> None:
         super().__init__(parent)
         self.setObjectName("easySectionCard")
+        self.row_labels: dict[str, QLabel] = {}
         layout = QVBoxLayout(self)
         layout.setContentsMargins(12, 8, 12, 10)
         layout.setSpacing(6)
@@ -125,7 +126,7 @@ class _EasySection(QFrame):
             self.header_button.blockSignals(False)
             self._on_toggled(expand)
 
-    def add_row(self, label_source: str, widget: QWidget, *, label_width: int = 125) -> QWidget:
+    def add_row(self, label_source: str, widget: QWidget, *, label_width: int = 190) -> QWidget:
         row = QWidget(self.content)
         row.setObjectName("easyRow")
         row_layout = QHBoxLayout(row)
@@ -135,6 +136,7 @@ class _EasySection(QFrame):
         label.setObjectName("easyRowLabel")
         label.setProperty("_i18n_text", label_source)
         label.setFixedWidth(label_width)
+        self.row_labels[label_source] = label
         row_layout.addWidget(label)
         row_layout.addWidget(widget, 1)
         self.content_layout.addWidget(row)
@@ -317,6 +319,7 @@ class EasyPage(QWidget):
 
         # --- Audio section
         audio_section = _EasySection("Audio", inspector)
+        self.audio_section = audio_section
         self.audio_codec_combo = self._combo(audio_section, "Audio codec")
         self.audio_bitrate_combo = self._combo(audio_section, "Bitrate")
         self.channels_combo = self._combo(audio_section, "Channels")
@@ -328,10 +331,11 @@ class EasyPage(QWidget):
 
         # --- Time / trim section
         trim_section = _EasySection("Time / Trim", inspector)
-        self.trim_start_edit = self._line_edit(trim_section, "Start", "00:00:00")
-        self.trim_end_edit = self._line_edit(trim_section, "End", "00:00:00")
-        self.trim_start_edit.textEdited.connect(lambda _t: self.trim_changed.emit())
-        self.trim_end_edit.textEdited.connect(lambda _t: self.trim_changed.emit())
+        self.trim_section = trim_section
+        self.trim_start_edit = self._line_edit(trim_section, "Trim start", "00:00:00")
+        self.trim_end_edit = self._line_edit(trim_section, "Trim end", "00:00:00")
+        self.trim_start_edit.textEdited.connect(self._on_trim_edited)
+        self.trim_end_edit.textEdited.connect(self._on_trim_edited)
         self.full_length_check = self._check(trim_section, "Duration", "Full length")
         self.full_length_check.setChecked(True)
         self.full_length_check.toggled.connect(self._on_full_length_toggled)
@@ -475,8 +479,13 @@ class EasyPage(QWidget):
         def _handler(checked: bool) -> None:
             if self._populating_combos:
                 return
+            self._update_row_labels()
             signal.emit(bool(checked))
         return _handler
+
+    def _on_trim_edited(self, _text: str) -> None:
+        self._update_row_labels()
+        self.trim_changed.emit()
 
     def _on_full_length_toggled(self, checked: bool) -> None:
         self._refresh_controls()
@@ -730,6 +739,7 @@ class EasyPage(QWidget):
 
     def _on_quality_value_changed(self, value: int) -> None:
         self.quality_value_label.setText(f"{value}%")
+        self._update_row_labels()
         if not self._populating_combos:
             self.quality_changed.emit(int(value))
 
@@ -795,6 +805,46 @@ class EasyPage(QWidget):
         self.gpu_label.setStyleSheet(f"color: {dot_color if active else '#a8a8a8'};")
         self.gpu_label.setToolTip(text)
 
+    def _set_row_label(self, section: _EasySection, key: str, value: str) -> None:
+        label = section.row_labels.get(key)
+        if label is None:
+            return
+        value = str(value or "").strip()
+        text = f"{trs(key)} ({value})" if value else trs(key)
+        if label.text() != text:
+            label.setText(text)
+        label.setProperty("_i18n_text", text)
+
+    def _update_row_labels(self) -> None:
+        vs = self.video_section
+        codec_text = self.video_codec_combo.currentText().strip() if self.video_codec_combo.count() else ""
+        if " (" in codec_text:
+            codec_text = codec_text.split(" (", 1)[0]
+        self._set_row_label(vs, "Codec", codec_text)
+        self._set_row_label(vs, "Resolution", self.resolution_combo.currentText())
+        self._set_row_label(vs, "FPS", self.fps_combo.currentText())
+        self._set_row_label(vs, "Quality", f"{self.quality_slider.value()}%")
+        self._set_row_label(vs, "Target bitrate", self.bitrate_combo.currentText())
+        self._set_row_label(vs, "Speed", self.speed_combo.currentText())
+        self._set_row_label(vs, "Profile", self.profile_combo.currentText())
+
+        aus = self.audio_section
+        self._set_row_label(aus, "Audio codec", self.audio_codec_combo.currentText())
+        self._set_row_label(aus, "Bitrate", self.audio_bitrate_combo.currentText())
+        self._set_row_label(aus, "Channels", self.channels_combo.currentText())
+        self._set_row_label(aus, "Sample rate", self.sample_rate_combo.currentText())
+        self._set_row_label(aus, "Volume", trs("On") if self.loudnorm_check.isChecked() else trs("Off"))
+        self._set_row_label(aus, "Audio tracks", self.audio_tracks_combo.currentText())
+
+        ts = self.trim_section
+        self._set_row_label(ts, "Trim start", self.trim_start_edit.text().strip() or "00:00:00")
+        self._set_row_label(ts, "Trim end", self.trim_end_edit.text().strip() or "00:00:00")
+        self._set_row_label(
+            ts,
+            "Duration",
+            trs("Full length") if self.full_length_check.isChecked() else trs("Custom"),
+        )
+
     def set_controls_enabled(self, **flags: bool) -> None:
         self._enabled_flags.update({k: bool(v) for k, v in flags.items()})
         self._refresh_controls()
@@ -841,6 +891,7 @@ class EasyPage(QWidget):
         self.convert_button.setEnabled(running or self._has_files)
         if running:
             self.open_output_button.setEnabled(False)
+        self._update_row_labels()
 
     def set_progress(self, percent: int, status_text: str) -> None:
         self.progress_bar.setValue(max(0, min(100, int(percent))))

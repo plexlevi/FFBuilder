@@ -42,6 +42,7 @@ from app.gui_qt.easy import (
     preset_to_template,
     profile_options,
     quality_for_bitrate_kbps,
+    resolution_height,
     tile_preset_id,
     video_codecs_for_preset,
 )
@@ -177,6 +178,11 @@ class EasyModeMixin:
 
         self._easy_last_output_dir = ""
         self._easy_syncing_controls = False
+        current_bitrate = self.easy_page.current_target_bitrate()
+        base_bitrate_ids = {str(data) for _label, data in EASY_VIDEO_BITRATE_OPTIONS}
+        self._easy_bitrate_derived = (
+            str(current_bitrate).isdigit() and str(current_bitrate) not in base_bitrate_ids
+        )
 
         self._easy_quality_save_timer = QTimer(self)
         self._easy_quality_save_timer.setSingleShot(True)
@@ -405,15 +411,22 @@ class EasyModeMixin:
 
     def _on_easy_resolution_changed(self, data: str) -> None:
         settings_manager.save_settings({"easy_resolution": data})
+        preset = preset_by_id(self.easy_page.current_preset_id())
+        self._recompute_derived_bitrate_if_needed(preset)
         self._reapply_easy_preset_if_active()
+        self._update_easy_estimate()
 
     def _on_easy_quality_changed(self, value: int) -> None:
         preset = preset_by_id(self.easy_page.current_preset_id())
         if preset.supports_quality:
             kbps = estimate_quality_bitrate_kbps(
-                preset, value, self._easy_reference_height()
+                preset,
+                value,
+                self._easy_effective_height(),
+                self._easy_reference_fps(),
             )
             self.easy_page.set_bitrate_kbps(kbps)
+            self._easy_bitrate_derived = True
         self._reapply_easy_preset_if_active()
         self._update_easy_estimate()
         self._easy_quality_save_timer.start()
@@ -428,7 +441,10 @@ class EasyModeMixin:
 
     def _on_easy_fps_changed(self, data: str) -> None:
         settings_manager.save_settings({"easy_fps": data})
+        preset = preset_by_id(self.easy_page.current_preset_id())
+        self._recompute_derived_bitrate_if_needed(preset)
         self._reapply_easy_preset_if_active()
+        self._update_easy_estimate()
 
     def _on_easy_video_codec_changed(self, codec_id: str) -> None:
         current = preset_by_id(self.easy_page.current_preset_id())
@@ -441,10 +457,14 @@ class EasyModeMixin:
 
     def _on_easy_target_bitrate_changed(self, data: str) -> None:
         settings_manager.save_settings({"easy_video_bitrate": data})
+        self._easy_bitrate_derived = False
         preset = preset_by_id(self.easy_page.current_preset_id())
         if str(data).isdigit() and preset.supports_quality:
             quality = quality_for_bitrate_kbps(
-                preset, int(data), self._easy_reference_height()
+                preset,
+                int(data),
+                self._easy_effective_height(),
+                self._easy_reference_fps(),
             )
             self.easy_page.set_quality(quality)
             settings_manager.save_settings({"easy_quality": quality})
@@ -622,7 +642,10 @@ class EasyModeMixin:
             raw_bitrate = self.easy_page.current_target_bitrate()
             if str(raw_bitrate).isdigit():
                 quality = quality_for_bitrate_kbps(
-                    preset, int(raw_bitrate), self._easy_reference_height()
+                    preset,
+                    int(raw_bitrate),
+                    self._easy_effective_height(),
+                    self._easy_reference_fps(),
                 )
                 self.easy_page.set_quality(quality)
                 settings_manager.save_settings({"easy_quality": quality})
@@ -635,6 +658,7 @@ class EasyModeMixin:
             options=options,
             prefer_gpu=True,
             reference_height=ref_h,
+            reference_fps=self._easy_reference_fps(),
         )
         tmpl = preset_to_template(preset, trs(preset.label), command)
 
@@ -765,6 +789,60 @@ class EasyModeMixin:
             _w, h = self._parse_resolution(self.current_file_info.get("resolution", ""))
             height = h
         return float(height or 1080)
+
+    def _easy_effective_height(self) -> float:
+        source = self._easy_reference_height()
+        res_h = resolution_height(self.easy_page.current_resolution())
+        if res_h > 0 and source > 0:
+            return float(min(int(source), int(res_h)))
+        return float(res_h or source or 1080)
+
+    def _easy_reference_fps(self) -> float:
+        fps_opt = str(self.easy_page.current_fps() or "original")
+        if fps_opt != "original":
+            try:
+                value = float(fps_opt)
+                if value > 0:
+                    return value
+            except (TypeError, ValueError):
+                pass
+        candidates = []
+        if self.current_file_info:
+            candidates.append(self.current_file_info)
+        candidates.extend(self.files)
+        for info in candidates:
+            raw = self._clean_meta(info.get("fps", ""))
+            if not raw:
+                continue
+            try:
+                value = float(raw.split()[0].split("/")[0])
+                if value > 0:
+                    return value
+            except (TypeError, ValueError, IndexError):
+                continue
+        return 30.0
+
+    def _easy_is_derived_bitrate(self) -> bool:
+        if getattr(self, "_easy_bitrate_derived", False):
+            return True
+        current = str(self.easy_page.current_target_bitrate() or "")
+        if not current.isdigit():
+            return False
+        base_ids = {str(data) for _label, data in EASY_VIDEO_BITRATE_OPTIONS}
+        return current not in base_ids
+
+    def _recompute_derived_bitrate_if_needed(self, preset) -> None:
+        if not preset.supports_quality or not self._easy_is_derived_bitrate():
+            return
+        kbps = estimate_quality_bitrate_kbps(
+            preset,
+            self.easy_page.current_quality(),
+            self._easy_effective_height(),
+            self._easy_reference_fps(),
+        )
+        self.easy_page.set_bitrate_kbps(kbps)
+        self._easy_bitrate_derived = True
+        settings_manager.save_settings({"easy_video_bitrate": str(kbps)})
 
     def _update_easy_estimate(self) -> None:
         if not hasattr(self, "easy_page"):

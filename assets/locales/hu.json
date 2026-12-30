@@ -523,5 +523,10 @@
   "Web-friendly WebM with VP9 video.": "Webbarát WebM VP9 videóval.",
   "— (audio only)": "— (csak hang)",
   "Select a preset to see its command.": "Válassz egy presetet a parancs megjelenítéséhez.",
-  "Start queue automatically when a conversion is running": "Sor automatikus indítása, ha már fut egy konverzió"
+  "Start queue automatically when a conversion is running": "Sor automatikus indítása, ha már fut egy konverzió",
+  "On": "Be",
+  "Off": "Ki",
+  "Custom": "Egyéni",
+  "Trim start": "Kezdet",
+  "Trim end": "Vége"
 }

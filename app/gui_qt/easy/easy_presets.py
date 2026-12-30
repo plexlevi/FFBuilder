@@ -515,30 +515,58 @@ def _bitrate_model_parts(codec: str) -> tuple[float, float]:
     return 0.8, 11.2
 
 
-def estimate_video_bitrate_bps(codec: str, quality: float, reference_height: float) -> int:
+def _fps_factor(reference_fps: float) -> float:
+    try:
+        fps = float(reference_fps or 30.0)
+    except (TypeError, ValueError):
+        fps = 30.0
+    if fps <= 0:
+        fps = 30.0
+    return max(0.4, min(2.5, fps / 30.0))
+
+
+def estimate_video_bitrate_bps(
+    codec: str,
+    quality: float,
+    reference_height: float,
+    reference_fps: float = 30.0,
+) -> int:
     """Target video bitrate for quality-slider driven encoding."""
     q = _clamp_quality(quality) / 100.0
     height = float(reference_height or 1080.0)
     pixel_ratio = max(0.18, (height / 1080.0) ** 2)
-    return int(_quality_bitrate_mbps(codec, q) * 1_000_000 * pixel_ratio)
+    fps_ratio = _fps_factor(reference_fps)
+    return int(_quality_bitrate_mbps(codec, q) * 1_000_000 * pixel_ratio * fps_ratio)
 
 
 def estimate_quality_bitrate_kbps(
     preset: EasyPreset,
     quality: float,
     reference_height: float,
+    reference_fps: float = 30.0,
 ) -> int:
     """Approximate target bitrate (kbps) for the quality slider position."""
     if not preset.supports_bitrate:
         return 0
     codec = preset.kind if preset.kind in ("h264", "hevc", "vp9") else "h264"
-    return max(100, int(round(estimate_video_bitrate_bps(codec, quality, reference_height) / 1000)))
+    return max(
+        100,
+        int(
+            round(
+                estimate_video_bitrate_bps(
+                    codec, quality, reference_height, reference_fps
+                )
+                / 1000
+            )
+        ),
+    )
 
 
 def quality_for_bitrate_kbps(
     preset: EasyPreset,
     kbps: float,
     reference_height: float,
+    reference_fps: float = 30.0,
 ) -> int:
     """Inverse of estimate_quality_bitrate_kbps: slider position for a bitrate."""
     if not preset.supports_bitrate:
@@ -546,8 +574,9 @@ def quality_for_bitrate_kbps(
     codec = preset.kind if preset.kind in ("h264", "hevc", "vp9") else "h264"
     height = float(reference_height or 1080.0)
     pixel_ratio = max(0.18, (height / 1080.0) ** 2)
+    fps_ratio = _fps_factor(reference_fps)
     try:
-        mbps = max(0.0, float(kbps)) / 1000.0 / pixel_ratio
+        mbps = max(0.0, float(kbps)) / 1000.0 / (pixel_ratio * fps_ratio)
     except (TypeError, ValueError):
         return 60
     base, span = _bitrate_model_parts(codec)
@@ -625,11 +654,14 @@ def _gpu_video_args(
     codec: str,
     options: EasyEncodeOptions,
     reference_height: float,
+    reference_fps: float = 30.0,
 ) -> str:
     speed = _speed_choice(options, options.quality)
     kbps = _target_bitrate_kbps(options)
     if kbps is None:
-        bps = estimate_video_bitrate_bps(codec, options.quality, reference_height)
+        bps = estimate_video_bitrate_bps(
+            codec, options.quality, reference_height, reference_fps
+        )
         kbps = max(200, int(round(bps / 1000)))
     maxrate = int(kbps * 1.5)
     bufsize = kbps * 2
@@ -672,11 +704,14 @@ def _video_encoder_args(
     target: EasyEncodingTarget,
     prefer_gpu: bool,
     reference_height: float,
+    reference_fps: float = 30.0,
 ) -> str:
     if prefer_gpu and target.gpu_available and codec in ("h264", "hevc"):
         encoder = target.h264_encoder if codec == "h264" else target.hevc_encoder
         if encoder:
-            return _gpu_video_args(encoder, codec, options, reference_height)
+            return _gpu_video_args(
+                encoder, codec, options, reference_height, reference_fps
+            )
     return _cpu_video_args(codec, options, reference_height)
 
 
@@ -774,11 +809,16 @@ def build_preset_command(
     options: EasyEncodeOptions | None = None,
     prefer_gpu: bool = True,
     reference_height: float = 0,
+    reference_fps: float = 30.0,
 ) -> str:
     """Return the FFmpeg command (with {input}/{output} tokens) for *preset*."""
     opts = options or EasyEncodeOptions()
     res_h = resolution_height(opts.resolution)
-    ref_h = res_h or reference_height or 1080
+    source_ref = float(reference_height or 0.0)
+    if res_h > 0:
+        ref_h = min(float(res_h), source_ref) if source_ref > 0 else float(res_h)
+    else:
+        ref_h = source_ref or 1080.0
     audio = _resolve_audio(preset, target, opts)
     audio_args = _audio_args(preset, audio, opts)
     seek_arg, duration_arg = _trim_args(opts)
@@ -788,7 +828,7 @@ def build_preset_command(
             f"-c:v prores_ks -profile:v 2 -pix_fmt yuv422p10le"
             if preset.kind == "prores"
             else _video_encoder_args(
-                preset.kind, opts, target, prefer_gpu, ref_h
+                preset.kind, opts, target, prefer_gpu, ref_h, reference_fps
             )
         )
         filters: list[str] = []
@@ -902,8 +942,9 @@ def estimate_output_bytes(
         else:
             encoder = active_gpu_encoder(preset, target, prefer_gpu)
             if encoder:
-                ref_h = res_h or reference_height or height
-                video_bps = estimate_video_bitrate_bps(preset.kind, opts.quality, ref_h)
+                video_bps = estimate_video_bitrate_bps(
+                    preset.kind, opts.quality, height, fps
+                )
             else:
                 bpp = 0.025 + (q ** 1.5) * 0.25
                 if preset.kind == "hevc":
