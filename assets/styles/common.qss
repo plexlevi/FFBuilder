@@ -79,22 +79,22 @@ QFrame#easyCard {
 }
 
 QLabel#easyTitle {
-    font-size: 15pt;
+    font-size: 16pt;
     font-weight: 600;
 }
 
 QLabel#easySectionTitle {
-    font-size: 12pt;
+    font-size: 13pt;
     font-weight: 600;
     padding-top: 2px;
 }
 
 QLabel#easyHint, QLabel#easySubtitle {
-    font-size: 11pt;
+    font-size: 12pt;
 }
 
 QLabel#easyEmptyLabel {
-    font-size: 11pt;
+    font-size: 12pt;
     padding: 18px;
 }
 
@@ -103,7 +103,7 @@ QLabel#easySizeEstimate {
 }
 
 QLabel#easyFieldLabel {
-    font-size: 10pt;
+    font-size: 12pt;
     font-weight: 600;
 }
 
@@ -130,6 +130,13 @@ QToolButton#modeNormalButton:checked, QToolButton#modeEasyButton:checked {
 
 
 /* Easy mode v2: toolbar + inspector */
+QWidget#easyPage QComboBox,
+QWidget#easyPage QCheckBox,
+QWidget#easyPage QLineEdit,
+QWidget#easyPage QListWidget,
+QWidget#easyPage QPushButton {
+    font-size: 12pt;
+}
 QLabel, QCheckBox {
     background: transparent;
 }
@@ -138,6 +145,7 @@ QPushButton#easyFormatTile {
     border: 1px solid;
     border-radius: 10px;
     padding: 6px 6px;
+    font-size: 12pt;
     font-weight: 600;
     text-align: center;
 }
@@ -159,22 +167,22 @@ QWidget#easySectionContent, QWidget#easyRow, QToolButton#easySectionHeader {
 
 QToolButton#easySectionHeader {
     border: none;
-    font-size: 12pt;
+    font-size: 13pt;
     font-weight: 600;
     text-align: left;
     padding: 2px 0px;
 }
 
 QLabel#easyRowLabel {
-    font-size: 10pt;
+    font-size: 12pt;
 }
 
 QLabel#easyRowValue {
-    font-size: 10pt;
+    font-size: 12pt;
 }
 
 QLabel#easyLeftTitle {
-    font-size: 13pt;
+    font-size: 15pt;
     font-weight: 600;
 }
 
@@ -209,7 +217,7 @@ QLabel#easyInfoFileLabel {
 }
 
 QLabel#easyStatusLabel {
-    font-size: 10pt;
+    font-size: 12pt;
 }
 
 QLabel#easySizeEstimate {
@@ -217,7 +225,7 @@ QLabel#easySizeEstimate {
 }
 
 QLabel#easyGpuLabel {
-    font-size: 10pt;
+    font-size: 12pt;
 }
 
 QScrollArea#easyInspectorScroll {

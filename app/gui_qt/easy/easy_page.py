@@ -125,7 +125,7 @@ class _EasySection(QFrame):
             self.header_button.blockSignals(False)
             self._on_toggled(expand)
 
-    def add_row(self, label_source: str, widget: QWidget, *, label_width: int = 110) -> QWidget:
+    def add_row(self, label_source: str, widget: QWidget, *, label_width: int = 125) -> QWidget:
         row = QWidget(self.content)
         row.setObjectName("easyRow")
         row_layout = QHBoxLayout(row)
@@ -264,22 +264,6 @@ class EasyPage(QWidget):
         self.file_list.currentRowChanged.connect(self._on_current_row_changed)
         left_layout.addWidget(self.file_list, 1)
 
-        self.info_strip = QFrame(left)
-        self.info_strip.setObjectName("easyInfoStrip")
-        info_layout = QHBoxLayout(self.info_strip)
-        info_layout.setContentsMargins(10, 6, 10, 6)
-        info_layout.setSpacing(8)
-        self.info_label = _ElidedLabel(self.info_strip)
-        self.info_label.setObjectName("easyInfoLabel")
-        info_layout.addWidget(self.info_label, 3)
-        self.info_file_label = _ElidedLabel(self.info_strip)
-        self.info_file_label.setObjectName("easyInfoFileLabel")
-        self.info_file_label.setAlignment(
-            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
-        )
-        info_layout.addWidget(self.info_file_label, 2)
-        left_layout.addWidget(self.info_strip)
-
         main_row.addWidget(left, 11)
 
         # ---- Right inspector (scrollable)
@@ -319,7 +303,7 @@ class EasyPage(QWidget):
         quality_layout.addWidget(self.quality_slider, 1)
         self.quality_value_label = QLabel("60%", quality_row)
         self.quality_value_label.setObjectName("easyRowValue")
-        self.quality_value_label.setFixedWidth(42)
+        self.quality_value_label.setFixedWidth(52)
         self.quality_value_label.setAlignment(
             Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
         )
@@ -468,7 +452,7 @@ class EasyPage(QWidget):
     def _combo(self, section: _EasySection, label_source: str) -> QComboBox:
         combo = QComboBox(section.content)
         combo.setObjectName("easyInspectorCombo")
-        combo.setMinimumHeight(30)
+        combo.setMinimumHeight(34)
         section.add_row(label_source, combo)
         return combo
 
@@ -512,7 +496,7 @@ class EasyPage(QWidget):
             button = QPushButton(self)
             button.setObjectName("easyFormatTile")
             button.setCheckable(True)
-            button.setMinimumHeight(62)
+            button.setMinimumHeight(68)
             button.setMinimumWidth(58)
             button.setSizePolicy(
                 QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed
@@ -573,7 +557,7 @@ class EasyPage(QWidget):
             self.file_list.clear()
             for name, subtitle in rows:
                 item = QListWidgetItem(f"{name}\n{subtitle}" if subtitle else name)
-                item.setSizeHint(QSize(0, 56 if subtitle else 34))
+                item.setSizeHint(QSize(0, 66 if subtitle else 40))
                 item.setToolTip(name)
                 self.file_list.addItem(item)
             self._syncing_files = False
@@ -586,12 +570,6 @@ class EasyPage(QWidget):
             self._syncing_files = False
         self._has_files = bool(rows)
         self._refresh_controls()
-
-    def set_info(self, facts: str, filename: str) -> None:
-        if self.info_label.text() != facts:
-            self.info_label.setText(facts)
-        if self.info_file_label.text() != filename:
-            self.info_file_label.setText(filename)
 
     def dragEnterEvent(self, event) -> None:  # noqa: N802
         if event.mimeData().hasUrls():

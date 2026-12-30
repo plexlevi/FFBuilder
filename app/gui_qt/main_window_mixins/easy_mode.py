@@ -912,32 +912,6 @@ class EasyModeMixin:
             rows.append((name, " · ".join(p for p in parts if p)))
         return rows
 
-    def _easy_info_text(self) -> tuple[str, str]:
-        info = self.current_file_info or {}
-        if not info:
-            return "", ""
-        parts: list[str] = []
-        res = self._clean_meta(info.get("resolution", ""))
-        if res:
-            parts.append(res)
-        fps = self._clean_meta(info.get("fps", ""))
-        if fps:
-            parts.append(f"{fps} fps")
-        codec = self._clean_meta(info.get("codec", ""))
-        if codec:
-            parts.append(codec)
-        audio = self._clean_meta(info.get("audio", ""))
-        if audio:
-            parts.append(audio)
-        try:
-            dur = float(info.get("__duration_seconds", 0.0) or 0.0)
-        except (TypeError, ValueError):
-            dur = 0.0
-        if dur > 0:
-            parts.append(self._fmt_duration(dur))
-        name = str(info.get("filename", "") or "")
-        return " · ".join(parts), name
-
     def _sync_easy_state(self) -> None:
         if not hasattr(self, "easy_page"):
             return
@@ -950,8 +924,6 @@ class EasyModeMixin:
         rows = self._easy_file_rows()
         current_row = self.files_list_widget.currentRow()
         self.easy_page.set_files(rows, current_row)
-        facts, name = self._easy_info_text()
-        self.easy_page.set_info(facts, name)
 
         # Keep the Easy output field in sync with the engine's output path.
         if not self.easy_page.output_path_edit.hasFocus():
