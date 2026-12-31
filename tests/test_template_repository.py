@@ -1,4 +1,5 @@
 import json
+import shutil
 import time
 
 from app.templates import template_repository as tr
@@ -43,3 +44,35 @@ def test_categories_cache_invalidation(tmp_path, monkeypatch):
     assert idx == 1
     manager.delete([idx])
     assert len(manager.templates) == 1
+
+
+def test_new_default_category_seeded_only_once(tmp_path, monkeypatch):
+    user_dir = tmp_path / "Templates"
+    default_dir = tmp_path / "default_templates"
+    (user_dir / "Basic").mkdir(parents=True)
+    (user_dir / "Basic" / "a.json").write_text(
+        json.dumps({"name": "A", "desc": "", "cmd": "ffmpeg", "order": 0}),
+        encoding="utf-8",
+    )
+    (default_dir / "Basic").mkdir(parents=True)
+    (default_dir / "Basic" / "a.json").write_text(
+        json.dumps({"name": "A default", "desc": "", "cmd": "ffmpeg", "order": 0}),
+        encoding="utf-8",
+    )
+    (default_dir / "Images").mkdir(parents=True)
+    (default_dir / "Images" / "jpg.json").write_text(
+        json.dumps({"name": "JPG", "desc": "", "cmd": "ffmpeg -i {input} {output}", "order": 0}),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(tr, "_USER_DIR", user_dir)
+    monkeypatch.setattr(tr, "_DEFAULT_DIR", default_dir)
+
+    manager = tr.TemplateManager()
+    assert "Images" in manager.categories()
+    names = [t["name"] for t in manager.templates]
+    assert "JPG" in names and "A" in names  # existing user template preserved
+
+    # Deleting the new category must stay deleted (no resurrection next start).
+    shutil.rmtree(user_dir / "Images")
+    manager2 = tr.TemplateManager()
+    assert "Images" not in manager2.categories()

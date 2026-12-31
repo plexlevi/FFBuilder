@@ -13,6 +13,7 @@ import os
 import re
 import subprocess
 
+from app.domain.file_types import format_file_size, is_image_path
 from app.services.ffmpeg.manager import find_binaries
 
 
@@ -444,15 +445,12 @@ def extract_info(
         "audio_streams":    [],
         "audio_streams_data": [],
         "__duration_seconds": 0.0,
+        "__is_image": is_image_path(file_path),
     }
 
     # File size (no ffprobe needed)
     try:
-        size_bytes = os.path.getsize(file_path)
-        if size_bytes < 1024 ** 3:
-            info["size"] = f"{size_bytes / 1024 ** 2:.1f} MB"
-        else:
-            info["size"] = f"{size_bytes / 1024 ** 3:.2f} GB"
+        info["size"] = format_file_size(os.path.getsize(file_path))
     except OSError:
         pass
 
@@ -484,6 +482,7 @@ def extract_info(
     _fmt_map = {
         "matroska": "Matroska", "webm": "Matroska", "mkv": "Matroska",
         "mp4": "MP4", "avi": "AVI", "mov": "QuickTime",
+        "image2": "Image",
     }
     info["container_format"] = next(
         (v for k, v in _fmt_map.items() if k in fmt_name),
@@ -507,20 +506,22 @@ def extract_info(
         info["meta_comment"] = _t("comment", "COMMENT", "description")
 
     # Duration
-    try:
-        dur = float(fmt.get("duration", 0))
-        m, s = int(dur // 60), int(dur % 60)
-        info["duration"] = f"{m} min {s} s"
-        info["__duration_seconds"] = dur
-    except (ValueError, TypeError):
-        pass
+    if not info["__is_image"]:
+        try:
+            dur = float(fmt.get("duration", 0))
+            m, s = int(dur // 60), int(dur % 60)
+            info["duration"] = f"{m} min {s} s"
+            info["__duration_seconds"] = dur
+        except (ValueError, TypeError):
+            pass
 
     # Bitrate
-    try:
-        br = int(fmt.get("bit_rate", 0))
-        info["bitrate"] = f"{br // 1000} kb/s"
-    except (ValueError, TypeError):
-        pass
+    if not info["__is_image"]:
+        try:
+            br = int(fmt.get("bit_rate", 0))
+            info["bitrate"] = f"{br // 1000} kb/s"
+        except (ValueError, TypeError):
+            pass
 
     # --- Streams ---
     video_streams: list[str] = []
@@ -540,9 +541,9 @@ def extract_info(
                 if w and h:
                     info["resolution"] = f"{w}x{h}"
 
-                # FPS
+                # FPS (still images have no meaningful frame rate)
                 fps_raw = stream.get("r_frame_rate", "")
-                if fps_raw and "/" in fps_raw:
+                if fps_raw and "/" in fps_raw and not info["__is_image"]:
                     try:
                         num, den = fps_raw.split("/")
                         fps_val = float(num) / float(den)

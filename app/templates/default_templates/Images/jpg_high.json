@@ -1,0 +1,8 @@
+{
+  "name": "JPG (High quality)",
+  "desc": "Convert the image to JPEG, high quality (q:v 2).",
+  "cmd": "ffmpeg -y -i {input} -frames:v 1 -q:v 2 {output}",
+  "output_suffix": "_jpg",
+  "output_extension": "jpg",
+  "order": 0
+}

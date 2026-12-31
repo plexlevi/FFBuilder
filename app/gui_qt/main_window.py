@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
 )
 
 from app.domain import cmd_macros
+from app.domain.file_types import format_file_size
 from app.services.ffmpeg.manager import find_binaries
 from app.gui_qt.main_window_mixins import (
     EasyModeMixin,
@@ -187,7 +188,7 @@ class MainWindow(
             self,
             trs("Open file(s)"),
             start_dir,
-            "Media files (*.mp4 *.avi *.mkv *.mov *.wmv *.flv *.webm *.m4v *.mpeg *.mpg *.mp3 *.wav *.ogg *.aac *.flac *.m4a *.wma);;All files (*.*)",
+            "Media files (*.mp4 *.avi *.mkv *.mov *.wmv *.flv *.webm *.m4v *.mpeg *.mpg *.mp3 *.wav *.ogg *.aac *.flac *.m4a *.wma *.jpg *.jpeg *.png *.webp *.bmp *.tif *.tiff *.gif);;All files (*.*)",
         )
         if not paths:
             return
@@ -241,11 +242,7 @@ class MainWindow(
     def _minimal_info(self, path: str, loading: bool = False) -> dict:
         size_text = "unknown"
         try:
-            size_bytes = os.path.getsize(path)
-            if size_bytes < 1024 ** 3:
-                size_text = f"{size_bytes / 1024 ** 2:.1f} MB"
-            else:
-                size_text = f"{size_bytes / 1024 ** 3:.2f} GB"
+            size_text = format_file_size(os.path.getsize(path))
         except OSError:
             pass
 

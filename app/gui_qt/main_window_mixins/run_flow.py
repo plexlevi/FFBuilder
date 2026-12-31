@@ -345,6 +345,8 @@ class RunFlowMixin:
 
         tmpl_ext = template_output_extension(tmpl)
         if tmpl_ext:
+            if self.output_format_combo.findText(tmpl_ext) < 0:
+                self.output_format_combo.addItem(tmpl_ext, tmpl_ext)
             self.output_format_combo.setCurrentText(tmpl_ext)
 
         if self.current_file_info:

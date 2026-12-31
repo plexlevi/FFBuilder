@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
 )
 
 from app.domain import command_size_estimator, video_concat
+from app.domain.file_types import is_image_path
 from app.gui_qt.easy.easy_presets import format_estimated_size
 from app.gui_qt.main_window_parts import (
     _ThumbnailWorker,
@@ -118,6 +119,12 @@ _CODEC_DISPLAY = {
     "AC3": "AC3",
     "FLAC": "FLAC",
     "OPUS": "Opus",
+    "MJPEG": "JPEG",
+    "PNG": "PNG",
+    "BMP": "BMP",
+    "GIF": "GIF",
+    "TIFF": "TIFF",
+    "WEBP": "WebP",
 }
 
 
@@ -201,9 +208,10 @@ class FileMetadataMixin:
             estimated_text = trs("Estimated out: —")
         else:
             parts: list[str] = []
+            is_image = bool(info.get("__is_image")) or is_image_path(path)
             video_codec = _format_codec_label(info.get("codec", ""))
             resolution = _clean_meta_value(info.get("resolution", ""))
-            fps = _clean_meta_value(info.get("fps", ""))
+            fps = "" if is_image else _clean_meta_value(info.get("fps", ""))
             if video_codec:
                 parts.append(video_codec)
             if resolution:

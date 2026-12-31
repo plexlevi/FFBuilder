@@ -56,7 +56,7 @@ It has two modes: a simple converter (**Easy**) and a full editor with presets, 
 
 Easy mode is a simple converter view. Click **Easy** in the top bar to switch to it (the settings are shared with Normal mode).
 
-1. **Load files** — drag & drop videos/audio anywhere onto the window, or click **Choose files**. Select a file in the list to load its metadata.
+1. **Load files** — drag & drop videos, audio or images anywhere onto the window, or click **Choose files**. Select a file in the list to load its metadata.
 2. **Pick a format tile** — MP4 (H.264), MP4 (H.265), MOV (ProRes), MKV, WebM (VP9), MP3, M4A, WAV or FLAC.
 3. **Adjust settings** in the right inspector. Labels show the opened file's metadata in parentheses, e.g. `Codec (H264)`, `Resolution (1280x720)`, `FPS (25)`, `Target bitrate (504 kb/s)`, `Audio codec (AAC)`, `Sample rate (48000 Hz)`.
    - **Video:** Codec, Resolution (Original / 4K / 1080p / 720p / 480p / 360p), FPS, Quality slider, Target bitrate, Speed, Profile.
@@ -104,6 +104,7 @@ The queue converts multiple files one after another with the active preset or cu
 - Presets are grouped into categories (folders). Selecting a preset shows its **description** and FFmpeg **command** preview.
 - **New template** creates a preset; right-click a preset for **Edit**, **Duplicate**, **Move to folder...**, **Export** and **Delete**.
 - Right-click a category folder to create, rename or delete a category; presets can be dragged between categories.
+- Built-in **Images** presets convert JPG (high/compact), PNG, GIF, BMP and TIFF files (JPG, PNG, WebP, BMP and TIFF are also available as output formats).
 - Presets are stored in `~/Documents/FFBuilder/Templates/<Category>/*.json`.
 
 ### Log tab

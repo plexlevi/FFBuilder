@@ -1,0 +1,8 @@
+{
+  "name": "TIFF",
+  "desc": "Convert the image to TIFF.",
+  "cmd": "ffmpeg -y -i {input} -frames:v 1 {output}",
+  "output_suffix": "_tiff",
+  "output_extension": "tiff",
+  "order": 5
+}

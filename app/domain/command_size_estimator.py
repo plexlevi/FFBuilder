@@ -11,7 +11,10 @@ from __future__ import annotations
 import re
 import shlex
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
+
+from app.domain.file_types import is_image_path
 
 
 @dataclass(frozen=True)
@@ -35,6 +38,7 @@ class CommandSizeParams:
     trim_start: float | None = None
     trim_end: float | None = None
     trim_duration: float | None = None
+    output_extension: str = ""
 
 
 def _parse_rate_kbps(value: str | None) -> float | None:
@@ -275,6 +279,10 @@ def parse_command_params(command: str) -> CommandSizeParams:
     trim_duration = _parse_time_seconds(_last_opt(args, ("-t",)))
     trim_end = _parse_time_seconds(_last_opt(args, ("-to",)))
 
+    output_extension = ""
+    if args and not str(args[-1]).startswith("-"):
+        output_extension = Path(str(args[-1])).suffix.lstrip(".").lower()
+
     return CommandSizeParams(
         invalid=False,
         is_concat=False,
@@ -295,6 +303,7 @@ def parse_command_params(command: str) -> CommandSizeParams:
         trim_start=trim_start,
         trim_end=trim_end,
         trim_duration=trim_duration,
+        output_extension=output_extension,
     )
 
 
@@ -445,10 +454,59 @@ def _estimate_duration(params: CommandSizeParams, info: dict) -> float:
     return max(0.0, duration)
 
 
+def _estimate_image_output_bytes(params: CommandSizeParams, info: dict) -> int:
+    if params.invalid or params.is_concat:
+        return 0
+    src_w, src_h = _parse_resolution(info)
+    filter_w, filter_h, _ = _parse_scale(params.vf_filter, src_w, src_h)
+    target_w = params.video_scale_width or filter_w or src_w
+    target_h = params.video_scale_height or filter_h or src_h
+    if params.video_scale_width and params.video_scale_height is None:
+        target_h = max(1, int(round(params.video_scale_width * (src_h / float(src_w)))))
+    elif params.video_scale_height and params.video_scale_width is None:
+        target_w = max(1, int(round(params.video_scale_height * (src_w / float(src_h)))))
+
+    src_ext = Path(str(info.get("path", "") or "")).suffix.lstrip(".").lower()
+    out_ext = params.output_extension or src_ext
+    if out_ext == "jpeg":
+        out_ext = "jpg"
+    if src_ext == "jpeg":
+        src_ext = "jpg"
+
+    src_bytes = _parse_size_bytes(info.get("size"))
+    src_pixels = max(1, src_w * src_h)
+    scale_ratio = (max(1, target_w) * max(1, target_h)) / float(src_pixels)
+    if src_bytes and out_ext == src_ext and abs(scale_ratio - 1.0) <= 0.01:
+        return int(src_bytes)
+
+    pixels = max(1, target_w * target_h)
+    if out_ext in ("jpg", "jpe"):
+        # `-q:v` was mapped into video_crf as q * 1.7.
+        q = (params.video_crf / 1.7) if params.video_crf is not None else 3.0
+        q = max(1.0, min(31.0, q))
+        bytes_per_pixel = 0.30 * (((32.0 - q) / 31.0) ** 1.7) + 0.03
+        estimated = pixels * bytes_per_pixel
+    elif out_ext == "png":
+        estimated = pixels * 1.8
+    elif out_ext == "bmp":
+        estimated = pixels * 3.0 + 54
+    elif out_ext in ("tif", "tiff"):
+        estimated = pixels * 2.5
+    elif out_ext == "gif":
+        estimated = pixels * 0.25
+    elif out_ext == "webp":
+        estimated = pixels * 0.25
+    else:
+        estimated = (src_bytes or pixels * 0.5) * scale_ratio
+    return max(1, int(estimated))
+
+
 def estimate_output_bytes(params: CommandSizeParams, info: dict) -> int:
     """Estimate the output size in bytes for one input file."""
     if params.invalid or params.is_concat:
         return 0
+    if info.get("__is_image") or is_image_path(str(info.get("path", "") or "")):
+        return _estimate_image_output_bytes(params, info)
     duration = _estimate_duration(params, info)
     if duration <= 0:
         return 0

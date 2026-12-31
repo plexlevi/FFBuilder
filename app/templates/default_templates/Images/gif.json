@@ -1,0 +1,8 @@
+{
+  "name": "GIF",
+  "desc": "Convert the image to GIF.",
+  "cmd": "ffmpeg -y -i {input} -frames:v 1 {output}",
+  "output_suffix": "_gif",
+  "output_extension": "gif",
+  "order": 3
+}

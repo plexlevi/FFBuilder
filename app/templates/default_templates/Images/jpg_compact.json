@@ -1,0 +1,8 @@
+{
+  "name": "JPG (Compact)",
+  "desc": "Convert the image to a smaller JPEG (q:v 5).",
+  "cmd": "ffmpeg -y -i {input} -frames:v 1 -q:v 5 {output}",
+  "output_suffix": "_jpg",
+  "output_extension": "jpg",
+  "order": 1
+}

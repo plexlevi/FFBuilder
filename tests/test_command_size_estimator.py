@@ -75,3 +75,26 @@ def test_unknown_inputs_and_concat_return_zero():
     assert _est("") == 0
     assert _est("ffmpeg -y -f concat -safe 0 -i list.txt -c copy out.mp4") == 0
     assert estimate_output_bytes(parse_command_params("ffmpeg -i in.mp4 out.mp4"), {"__duration_seconds": 0.0}) == 0
+
+
+def test_image_output_estimate_same_format_png_and_resize():
+    info = {
+        "__is_image": True,
+        "path": "/tmp/photo.jpg",
+        "resolution": "1920x1080",
+        "size": "500.0 KB",
+    }
+    same = _est("ffmpeg -y -i in.jpg -frames:v 1 -q:v 2 out.jpg", info)
+    assert same == int(500 * 1024)
+
+    png = _est("ffmpeg -y -i in.jpg -frames:v 1 -c:v png out.png", info)
+    assert png > same
+
+    small = _est(
+        'ffmpeg -y -i in.jpg -frames:v 1 -vf "scale=-1:720" -q:v 2 out.jpg',
+        info,
+    )
+    assert 0 < small < same
+
+    bmp = _est("ffmpeg -y -i in.jpg -frames:v 1 out.bmp", info)
+    assert bmp >= 1920 * 1080 * 3

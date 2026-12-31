@@ -1,0 +1,8 @@
+{
+  "name": "PNG (Lossless)",
+  "desc": "Convert the image to a lossless PNG.",
+  "cmd": "ffmpeg -y -i {input} -frames:v 1 -c:v png {output}",
+  "output_suffix": "_png",
+  "output_extension": "png",
+  "order": 2
+}

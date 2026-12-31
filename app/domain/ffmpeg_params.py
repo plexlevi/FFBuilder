@@ -841,6 +841,11 @@ CONTAINER_FORMATS = [
     ("ogg",  "OGG  — csak audió  (Vorbis / Opus)"),
     ("mxf",  "MXF  — broadcast / XDCAM / DNxHD"),
     ("gif",  "GIF  — animált kép  (web)"),
+    ("jpg",  "JPG  — JPEG kép  (veszteséges)"),
+    ("png",  "PNG  — veszteségmentes kép  (átlátszóság)"),
+    ("webp", "WebP — modern webes kép"),
+    ("bmp",  "BMP  — tömörítetlen kép  (Windows)"),
+    ("tiff", "TIFF — veszteségmentes kép  (nyomdai)"),
 ]
 
 

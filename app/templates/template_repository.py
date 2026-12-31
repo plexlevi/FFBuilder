@@ -334,7 +334,9 @@ class TemplateManager:
         all_json = list(self._user_dir.rglob("*.json"))
         if not all_json:
             self._seed_from_defaults()
-            all_json = list(self._user_dir.rglob("*.json"))
+        else:
+            self._seed_new_default_categories()
+        all_json = list(self._user_dir.rglob("*.json"))
 
         # 3. Betöltés alkönyvtárakból
         entries: list[tuple[Path, dict, str, int, int, dict]] = []
@@ -415,5 +417,54 @@ class TemplateManager:
                 dst = cat_dir / src.name
                 if not dst.exists():
                     shutil.copy2(src, dst)
+            except Exception:
+                pass
+        seeded = sorted(
+            d.name for d in self._default_dir.iterdir() if d.is_dir()
+        )
+        try:
+            marker = self._user_dir / ".seeded_default_categories"
+            marker.write_text(
+                json.dumps(seeded, ensure_ascii=False, indent=2),
+                encoding="utf-8",
+            )
+        except Exception:
+            pass
+
+    def _seed_new_default_categories(self) -> None:
+        """Copy newly added built-in categories (e.g. Images) into existing user folders.
+
+        A marker file prevents a category from being resurrected after the user
+        deliberately deletes it.
+        """
+        if not self._default_dir.exists():
+            return
+        marker = self._user_dir / ".seeded_default_categories"
+        try:
+            seeded = set(json.loads(marker.read_text(encoding="utf-8")))
+        except Exception:
+            seeded = set()
+        changed = False
+        for cat_dir in sorted(self._default_dir.iterdir()):
+            if not cat_dir.is_dir() or cat_dir.name in seeded:
+                continue
+            target_cat = self._user_dir / cat_dir.name
+            if not target_cat.exists():
+                try:
+                    target_cat.mkdir(parents=True, exist_ok=True)
+                    for src in sorted(cat_dir.glob("*.json")):
+                        dst = target_cat / src.name
+                        if not dst.exists():
+                            shutil.copy2(src, dst)
+                except Exception:
+                    pass
+            seeded.add(cat_dir.name)
+            changed = True
+        if changed:
+            try:
+                marker.write_text(
+                    json.dumps(sorted(seeded), ensure_ascii=False, indent=2),
+                    encoding="utf-8",
+                )
             except Exception:
                 pass
