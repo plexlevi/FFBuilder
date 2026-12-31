@@ -129,5 +129,5 @@ jobs:
             This installer is not code-signed yet. If Windows SmartScreen warns you,
             click **More info** -> **Run anyway**.
 
-          prerelease: ${{ contains(inputs.tag || github.ref_name, '-alpha') || contains(inputs.tag || github.ref_name, '-beta') || contains(inputs.tag || github.ref_name, '-rc') }}
+          prerelease: ${{ contains(inputs.tag || github.ref_name, '-alpha') || contains(inputs.tag || github.ref_name, '-beta') }}
           generate_release_notes: true

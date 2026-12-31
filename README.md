@@ -201,10 +201,10 @@ The detected hardware is shown in the top bar. On macOS `aac_at` is used for AAC
 
 ```bash
 cd FFBuilder
-RELEASE_AUTOMATION=off VERSION=1.5.16-alpha.1 bash installers/build_macos.sh
+RELEASE_AUTOMATION=off VERSION=1.8.0-beta bash installers/build_macos.sh
 ```
 
-Result: `dist/FFBuilder.app` and `dist/FFBuilder-1.5.16-alpha.1-macos.dmg`.
+Result: `dist/FFBuilder.app` and `dist/FFBuilder-1.8.0-beta-macos.dmg`.
 
 ### Windows
 
@@ -215,7 +215,7 @@ cd FFBuilder
 installers\build_windows.bat
 ```
 
-Result: `dist\FFBuilder\FFBuilder.exe` and `dist\FFBuilder-1.5.16-alpha.1-windows-setup.exe` (the version comes from `app/shared/version.py`; set the `VERSION` environment variable to override it).
+Result: `dist\FFBuilder\FFBuilder.exe` and `dist\FFBuilder-1.8.0-beta-windows-setup.exe` (the version comes from `app/shared/version.py`; set the `VERSION` environment variable to override it).
 
 Release tags (`v*`) run GitHub Actions to build both the macOS DMG and the Windows installer and attach them to the GitHub Release. The **Build Windows Installer (manual)** workflow builds the Windows installer on demand.
 

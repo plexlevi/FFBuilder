@@ -21,7 +21,6 @@ on:
           - stable
           - alpha
           - beta
-          - rc
 
 permissions:
   contents: write

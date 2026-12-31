@@ -16,8 +16,12 @@ import urllib.request
 _log = logging.getLogger(__name__)
 
 
-_SEMVER_RE = re.compile(r"^(\d+)\.(\d+)\.(\d+)(?:-(alpha|beta|rc)\.(\d+))?$")
-_CHANNEL_RANK = {"alpha": 0, "beta": 1, "rc": 2}
+# Current format: major.minor.patch-alpha | major.minor.patch-beta | stable.
+# Legacy numeric prerelease suffixes (e.g. 1.8.0-beta.1) are still accepted
+# when comparing old releases/tags, but are treated as equal to the plain
+# channel name.
+_SEMVER_RE = re.compile(r"^(\d+)\.(\d+)\.(\d+)(?:-(alpha|beta)(?:\.(\d+))?)?$")
+_CHANNEL_RANK = {"alpha": 0, "beta": 1}
 
 
 def _normalize_tag(tag: str) -> str:
@@ -33,13 +37,12 @@ def _parse_version(version: str) -> tuple[int, int, int, int, int] | None:
     minor = int(match.group(2))
     patch = int(match.group(3))
     channel = match.group(4)
-    pre_num = int(match.group(5) or 0)
 
     # Stable release is always newer than pre-release of same core.
     if channel is None:
         return major, minor, patch, 3, 0
 
-    return major, minor, patch, _CHANNEL_RANK.get(channel, 0), pre_num
+    return major, minor, patch, _CHANNEL_RANK.get(channel, 0), 0
 
 
 def _version_tuple_from_tag(tag: str) -> tuple[int, int, int, int, int] | None:

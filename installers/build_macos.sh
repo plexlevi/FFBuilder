@@ -60,9 +60,8 @@ _split_tag_parts() {
     core="${normalized%%-*}"
     local suffix="${normalized#*-}"
     case "$suffix" in
-      alpha.*) channel="alpha" ;;
-      beta.*) channel="beta" ;;
-      rc.*) channel="rc" ;;
+      alpha*) channel="alpha" ;;
+      beta*) channel="beta" ;;
       *) channel="stable" ;;
     esac
   fi
@@ -148,11 +147,11 @@ _pick_bump_part() {
 _pick_release_channel() {
   local channel="${RELEASE_CHANNEL:-$DEFAULT_RELEASE_CHANNEL}"
   if [[ "$is_tty" == "1" && -z "$RELEASE_CHANNEL" ]]; then
-    read -r -p "Release csatorna [stable/alpha/beta/rc] (alapértelmezett: $DEFAULT_RELEASE_CHANNEL): " channel
+    read -r -p "Release csatorna [stable/alpha/beta] (alapértelmezett: $DEFAULT_RELEASE_CHANNEL): " channel
     channel="${channel:-$DEFAULT_RELEASE_CHANNEL}"
   fi
   case "$channel" in
-    stable|alpha|beta|rc)
+    stable|alpha|beta)
       RELEASE_CHANNEL="$channel"
       ;;
     *)
