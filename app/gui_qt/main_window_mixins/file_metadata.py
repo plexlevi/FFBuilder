@@ -18,13 +18,13 @@ from PySide6.QtWidgets import (
 )
 
 from app.domain import video_concat
-from app.shared import settings as settings_manager
 from app.shared.i18n import trs
 from app.gui_qt.main_window_parts import (
     build_metadata_columns,
     compute_output_path_with_suffix,
     default_file_info_save_path,
     delete_files_by_rows,
+    find_available_output_path,
     normalized_output_format,
     resolve_audio_analysis_request,
     resolve_current_file_info_text,
@@ -314,13 +314,13 @@ class FileMetadataMixin:
             extension = normalized_output_format(
                 self.output_format_combo.currentText(), "mp4"
             )
-        suffix = settings_manager.get_output_suffix("_concat")
-        output_path = compute_output_path_with_suffix(first_path, extension, suffix)
-        selected_resolved = {str(Path(path).resolve()).lower() for path in paths}
-        if str(Path(output_path).resolve()).lower() in selected_resolved:
-            output_path = str(
-                Path(first_path).with_name(f"{Path(first_path).stem}_concat.{extension}")
-            )
+        # Concatenation always gets an explicit `_concat` suffix and a free
+        # filename; never reuse the "numbering" naming mode here, because that
+        # could produce the next recording's name and overwrite another file.
+        base_output = compute_output_path_with_suffix(
+            first_path, extension, "_concat"
+        )
+        output_path = find_available_output_path(base_output, reserved=paths)
 
         try:
             list_path = video_concat.write_concat_list_file(paths)

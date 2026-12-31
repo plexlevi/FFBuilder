@@ -4,6 +4,10 @@ from app.domain.video_concat import (
     is_video_path,
     write_concat_list_file,
 )
+from app.gui_qt.main_window_parts.template_output_helpers import (
+    compute_output_path_with_suffix,
+    find_available_output_path,
+)
 
 
 def test_is_video_path():
@@ -43,3 +47,20 @@ def test_build_concat_command_quotes_and_copies(tmp_path):
     assert '-c copy "' in cmd
     assert f'"{list_path}"' in cmd
     assert f'"{output_path}"' in cmd
+
+
+def test_concat_output_always_has_suffix_and_never_overwrites(tmp_path):
+    first = tmp_path / "clip_025.mp4"
+    second = tmp_path / "clip_322.mp4"
+    first.write_bytes(b"1")
+    second.write_bytes(b"2")
+
+    base = compute_output_path_with_suffix(str(first), "mp4", "_concat")
+    assert base == str(tmp_path / "clip_025_concat.mp4")
+    assert find_available_output_path(base, reserved=[str(first), str(second)]) == base
+
+    # Existing file must not be overwritten; next free _concat_001 name is used.
+    (tmp_path / "clip_025_concat.mp4").write_bytes(b"existing")
+    assert find_available_output_path(base, reserved=[str(first), str(second)]) == str(
+        tmp_path / "clip_025_concat_001.mp4"
+    )
