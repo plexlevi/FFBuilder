@@ -5,8 +5,8 @@
     <rect x="96" width="124" height="28" fill="#0078D4"/>
   </g>
   <g fill="#fff" text-anchor="middle" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="10" font-weight="bold">
-    <text x="48.0" y="18" textLength="62">DOWNLOAD</text>
-    <text x="158.0" y="18" textLength="80">WINDOWS</text>
+    <text x="59" y="18" textLength="54">DOWNLOAD</text>
+    <text x="158.0" y="18" textLength="56">WINDOWS</text>
   </g>
-  <path fill="#fff" transform="translate(10,7) scale(0.5833333)" d="M0 3.449L9.75 2.1v9.451H0m10.949-9.602L24 0v11.4H10.949M0 12.6h9.75v9.451L0 20.699M10.949 12.6H24V24l-12.9-1.801"/>
+  <path fill="#fff" transform="translate(9,7) scale(0.5833333)" d="M0 3.449L9.75 2.1v9.451H0m10.949-9.602L24 0v11.4H10.949M0 12.6h9.75v9.451L0 20.699M10.949 12.6H24V24l-12.9-1.801"/>
 </svg>
