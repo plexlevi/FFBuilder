@@ -49,7 +49,15 @@ def next_version(
     part: str,
     target_channel: str,
 ) -> str:
-    """Compute next version according to semver + prerelease conventions."""
+    """Compute next version according to semver + prerelease conventions.
+
+    For prerelease targets (alpha/beta/rc) the requested core part is always
+    bumped and the prerelease counter restarts at 1, e.g. patch from
+    ``1.7.0-beta.1`` gives ``1.7.1-beta.1`` (not ``1.7.0-beta.2``).
+
+    For a stable target, a patch bump from a prerelease promotes the same core
+    to stable (``1.8.0-beta.1`` -> ``1.8.0``).
+    """
     if target_channel == "stable":
         # Promote prerelease to stable on same core by default for patch.
         if part == "patch" and current_channel is not None:
@@ -57,10 +65,6 @@ def next_version(
 
         n_major, n_minor, n_patch = bump_core(current_major, current_minor, current_patch, part)
         return f"{n_major}.{n_minor}.{n_patch}"
-
-    # Keep incrementing prerelease number for the same channel/core when patch.
-    if part == "patch" and current_channel == target_channel:
-        return f"{current_major}.{current_minor}.{current_patch}-{target_channel}.{current_pre_num + 1}"
 
     n_major, n_minor, n_patch = bump_core(current_major, current_minor, current_patch, part)
     return f"{n_major}.{n_minor}.{n_patch}-{target_channel}.1"
