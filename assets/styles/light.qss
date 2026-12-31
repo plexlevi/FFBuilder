@@ -2,18 +2,18 @@
 
 QMainWindow, QWidget {
     background: #ffffff;
-    color: #1a1a1a;
+    color: #000000;
 }
 
 QLineEdit, QPlainTextEdit, QListWidget, QTreeWidget, QComboBox {
     background: #ffffff;
-    color: #1a1a1a;
+    color: #000000;
     border-color: #d8d8d8;
 }
 
 QPushButton {
     background: #f5f5f5;
-    color: #1a1a1a;
+    color: #000000;
     border-color: #d8d8d8;
 }
 
@@ -22,11 +22,11 @@ QPushButton:hover {
 }
 
 QLabel {
-    color: #1a1a1a;
+    color: #000000;
 }
 
 QGroupBox {
-    color: #1a1a1a;
+    color: #000000;
     border: 1px solid #d8d8d8;
     border-radius: 6px;
     margin-top: 18px;
@@ -42,13 +42,13 @@ QGroupBox::title {
 
 QProgressBar {
     background-color: #e8e8e8;
-    color: #1a1a1a;
+    color: #000000;
     border-color: #cccccc;
 }
 
 QMenu {
     background: #ffffff;
-    color: #1a1a1a;
+    color: #000000;
     border: 1px solid #d8d8d8;
     border-radius: 8px;
     padding: 4px;
@@ -73,7 +73,7 @@ QMenu::separator {
 
 QToolTip {
     background: #ffffff;
-    color: #1a1a1a;
+    color: #000000;
     border-color: #cccccc;
 }
 
@@ -107,12 +107,12 @@ QFrame#easyCard {
 
 QLabel#easySubtitle, QLabel#easyHint, QLabel#easyEmptyLabel,
 QLabel#easyOutputDirLabel, QLabel#easyStatusLabel {
-    color: #666666;
+    color: #333333;
 }
 
 QToolButton#modeNormalButton, QToolButton#modeEasyButton {
     background: #f5f5f5;
-    color: #1a1a1a;
+    color: #000000;
     border-color: #d8d8d8;
 }
 
@@ -123,7 +123,7 @@ QToolButton#modeNormalButton:hover, QToolButton#modeEasyButton:hover {
 /* Easy mode v2 */
 QPushButton#easyFormatTile {
     background: #f5f5f5;
-    color: #1a1a1a;
+    color: #000000;
     border-color: #d8d8d8;
 }
 QPushButton#easyFormatTile:hover {
@@ -139,25 +139,25 @@ QFrame#easySectionCard {
     border-color: #d8d8d8;
 }
 QLabel#easyRowLabel {
-    color: #555555;
+    color: #000000;
 }
 QLabel#easyRowValue {
-    color: #333333;
+    color: #000000;
 }
 QListWidget#easyFileList {
     background: #ffffff;
     border-color: #d8d8d8;
 }
 QListWidget#easyFileList::item {
-    color: #1a1a1a;
+    color: #000000;
 }
 QListWidget#easyFileList::item:selected {
     background: #cfe2f7;
-    color: #1a1a1a;
+    color: #000000;
 }
 QPushButton#easyDropZone {
     background: #fafafa;
-    color: #666666;
+    color: #333333;
     border-color: #c8c8c8;
 }
 QPushButton#easyDropZone:hover {
@@ -169,22 +169,34 @@ QFrame#easyInfoStrip {
     border-color: #d8d8d8;
 }
 QLabel#easyInfoFileLabel, QLabel#easyStatusLabel {
-    color: #666666;
+    color: #333333;
 }
 QLabel#easyGpuLabel {
-    color: #666666;
+    color: #333333;
 }
 
 /* Clearly muted disabled controls (e.g. bitrate for PCM/FLAC) */
 QComboBox:disabled, QLineEdit:disabled, QPlainTextEdit:disabled {
     background: #efefef;
-    color: #a0a0a0;
-    border-color: #e0e0e0;
+    color: #777777;
+    border-color: #dcdcdc;
 }
 QCheckBox:disabled, QLabel:disabled, QPushButton:disabled {
-    color: #a0a0a0;
+    color: #777777;
 }
 QPushButton:disabled {
     background: #ededed;
     border-color: #e0e0e0;
+}
+
+
+/* Explicit text colors for controls that do not inherit QWidget color. */
+QCheckBox, QRadioButton, QToolButton, QTabBar::tab, QHeaderView::section {
+    color: #000000;
+}
+QComboBox QAbstractItemView {
+    background: #ffffff;
+    color: #000000;
+    selection-background-color: #4a90d9;
+    selection-color: #ffffff;
 }

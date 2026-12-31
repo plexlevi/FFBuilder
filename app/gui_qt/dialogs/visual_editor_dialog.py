@@ -215,9 +215,10 @@ def _desc_to_html(text: str) -> str:
 
         # Section header (e.g. "FORMÁTUM:", "AJÁNLOTT ÉRTÉKEK:")
         if _is_header(stripped):
+            header_color = "rgba(190,205,220,0.9)" if is_dark_mode() else "#1b1f24"
             out.append(
                 '<p style="margin:10px 0 2px 0;font-size:10pt;font-weight:bold;'
-                'letter-spacing:0.4px;color:rgba(190,205,220,0.9);">'
+                f'letter-spacing:0.4px;color:{header_color};">'
                 f"{_hl.escape(stripped)}</p>"
             )
             i += 1
@@ -310,8 +311,9 @@ class _ParamHelpDialog(QDialog):
             desc_browser.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
             desc_browser.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
             desc_browser.setHtml(_desc_to_html(desc))
+            body_text = "#e0e0e0" if is_dark_mode() else "#000000"
             desc_browser.setStyleSheet(
-                "QTextBrowser { background: transparent; border: none; }"
+                f"QTextBrowser {{ background: transparent; border: none; color: {body_text}; }}"
             )
             # Make the rendered document area transparent too (palette Base).
             from PySide6.QtGui import QPalette as _QPalette
@@ -327,8 +329,9 @@ class _ParamHelpDialog(QDialog):
 
         if examples:
             ex_hdr = QLabel(trs("Examples – click to insert:"))
+            ex_color = "rgba(150,160,175,0.85)" if is_dark_mode() else "#333333"
             ex_hdr.setStyleSheet(
-                "font-size: 11pt; color: rgba(150,160,175,0.85); margin-top: 4px;"
+                f"font-size: 11pt; color: {ex_color}; margin-top: 4px;"
             )
             body_layout.addWidget(ex_hdr)
 
@@ -359,8 +362,9 @@ class _ParamHelpDialog(QDialog):
 
         if not desc and not examples:
             no_desc = QLabel(trs("No description available for this parameter."))
+            no_desc_color = "rgba(160,170,185,0.6)" if is_dark_mode() else "#444444"
             no_desc.setStyleSheet(
-                "font-size: 11pt; color: rgba(160,170,185,0.6); font-style: italic;"
+                f"font-size: 11pt; color: {no_desc_color}; font-style: italic;"
             )
             no_desc.setWordWrap(True)
             body_layout.addWidget(no_desc)
@@ -373,11 +377,12 @@ class _ParamHelpDialog(QDialog):
         outer.addSpacing(4)
         footer = QHBoxLayout()
         docs_btn = QPushButton(trs("📖  Open FFmpeg Wiki"))
+        docs_color = "rgba(160,170,185,0.9)" if is_dark_mode() else "#1b1f24"
         docs_btn.setStyleSheet(
             "QPushButton {"
             "  font-size: 11pt; padding: 5px 14px; border-radius: 8px;"
             "  background: transparent; border: 1px solid rgba(128,128,128,0.25);"
-            "  color: rgba(160,170,185,0.9);"
+            f"  color: {docs_color};"
             "}"
             "QPushButton:hover { background: rgba(128,128,128,0.10); }"
         )

@@ -1139,3 +1139,4 @@ class EasyModeMixin:
             accent.darker(120).name(),
             accent.lighter(115).name(),
         )
+        self.easy_page.refresh_theme()

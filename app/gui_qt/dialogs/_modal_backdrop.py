@@ -61,6 +61,8 @@ class _RoundCloseButton(QPushButton):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
 
+        from app.shared.utils.theme import is_dark_mode
+
         if self._pressed:
             fill = QColor(180, 45, 45, 215)
             border = QColor(255, 190, 190, 190)
@@ -69,10 +71,14 @@ class _RoundCloseButton(QPushButton):
             fill = QColor(220, 70, 70, 185)
             border = QColor(255, 190, 190, 175)
             text = QColor(255, 255, 255)
-        else:
+        elif is_dark_mode():
             fill = QColor(80, 80, 80, 90)
             border = QColor(200, 200, 200, 95)
             text = QColor(245, 247, 252, 235)
+        else:
+            fill = QColor(245, 245, 245, 235)
+            border = QColor(40, 40, 40, 80)
+            text = QColor(25, 25, 25)
 
         rect = self.rect().adjusted(1, 1, -1, -1)
         painter.setPen(border)

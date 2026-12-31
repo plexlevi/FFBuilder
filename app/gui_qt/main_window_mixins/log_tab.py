@@ -24,11 +24,12 @@ from PySide6.QtWidgets import (
 from app.shared import conversion_log
 from app.shared import settings as settings_manager
 from app.shared.i18n import trs
+from app.shared.utils.theme import get_colors
 
-_STATUS_COLORS = {
-    "success": "#4caf50",
-    "error":   "#f44336",
-    "stopped": "#ff9800",
+_STATUS_COLOR_KEYS = {
+    "success": "status_ok",
+    "error":   "status_error",
+    "stopped": "status_warning",
 }
 
 _STATUS_LABEL_KEYS = {
@@ -82,6 +83,7 @@ class LogTabMixin:
         self._log_tree.clear()
         entries = conversion_log.read_entries()
         total = len(entries)
+        status_colors = get_colors()
         for i, entry in enumerate(reversed(entries)):
             original_idx = total - 1 - i
             item = QTreeWidgetItem()
@@ -93,9 +95,9 @@ class LogTabMixin:
             item.setText(3, trs(label_key))
             item.setData(0, Qt.ItemDataRole.UserRole, original_idx)
             item.setData(0, _ENTRY_ROLE, entry)
-            color = _STATUS_COLORS.get(status)
-            if color:
-                item.setForeground(3, QColor(color))
+            color_key = _STATUS_COLOR_KEYS.get(status)
+            if color_key:
+                item.setForeground(3, QColor(status_colors[color_key]))
             self._log_tree.addTopLevelItem(item)
 
         if total == 0:

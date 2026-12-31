@@ -30,6 +30,7 @@ from PySide6.QtWidgets import (
 )
 
 from app.shared.i18n import trs
+from app.shared.utils.theme import is_dark_mode
 
 
 class _ElidedLabel(QLabel):
@@ -798,14 +799,26 @@ class EasyPage(QWidget):
         if key == self._gpu_status_key:
             return
         self._gpu_status_key = key
+        self._apply_gpu_status_style(*key)
+
+    def _apply_gpu_status_style(self, text: str, active: bool) -> None:
         if not text:
             self.gpu_label.setText("")
             return
-        dot_color = "#6fcf97" if active else "#e0a84a"
+        if is_dark_mode():
+            dot_color = "#6fcf97" if active else "#a8a8a8"
+        else:
+            # Light theme: dark enough text/dot for white background.
+            dot_color = "#1e7e34" if active else "#555555"
         # Use plain text for the elided label (rich text would be cut mid-tag).
         self.gpu_label.setText(f"● {text}")
-        self.gpu_label.setStyleSheet(f"color: {dot_color if active else '#a8a8a8'};")
+        self.gpu_label.setStyleSheet(f"color: {dot_color};")
         self.gpu_label.setToolTip(text)
+
+    def refresh_theme(self) -> None:
+        """Re-apply theme-dependent inline colors after a light/dark switch."""
+        if self._gpu_status_key is not None:
+            self._apply_gpu_status_style(*self._gpu_status_key)
 
     def _set_row_label(self, section: _EasySection, key: str, value: str) -> None:
         label = section.row_labels.get(key)
@@ -907,12 +920,16 @@ class EasyPage(QWidget):
         self.open_output_button.setEnabled(bool(enabled) and not self._running)
 
     def apply_accent_style(self, accent: str, darker: str, lighter: str) -> None:
+        if is_dark_mode():
+            disabled_bg, disabled_border, disabled_fg = "#7a7a7a", "#666666", "#dddddd"
+        else:
+            disabled_bg, disabled_border, disabled_fg = "#c8c8c8", "#b0b0b0", "#444444"
         self.convert_button.setStyleSheet(
             f"QPushButton {{ background: {accent}; color: #ffffff;"
             f" border: 1px solid {darker}; border-radius: 8px;"
             f" font-weight: 600; padding: 8px 18px; }}"
             f" QPushButton:hover {{ background: {lighter}; }}"
             f" QPushButton:pressed {{ background: {darker}; }}"
-            f" QPushButton:disabled {{ background: #7a7a7a; border-color: #666666;"
-            f" color: #dddddd; }}"
+            f" QPushButton:disabled {{ background: {disabled_bg}; border-color: {disabled_border};"
+            f" color: {disabled_fg}; }}"
         )

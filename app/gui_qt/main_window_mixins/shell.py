@@ -387,6 +387,8 @@ class ShellMixin:
         self._apply_platform_icons()
         self._apply_accent_styles()
         self._update_command_mode_visual()
+        if hasattr(self, "_refresh_log_view"):
+            self._refresh_log_view()
 
     def eventFilter(self, watched, event):
         event_type = event.type()
