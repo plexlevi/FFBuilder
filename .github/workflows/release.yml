@@ -131,3 +131,53 @@ jobs:
 
           prerelease: ${{ contains(inputs.tag || github.ref_name, '-alpha') || contains(inputs.tag || github.ref_name, '-beta') }}
           generate_release_notes: true
+
+      - name: Checkout main for README download links
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: readme-update
+          fetch-depth: 0
+
+      - name: Update README download links to this release
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          cd readme-update
+          python3 - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+
+          tag = os.environ["TAG"].strip()
+          repo = os.environ["REPO"].strip()
+          version = tag[1:] if tag.lower().startswith("v") else tag
+          readme = Path("README.md")
+          text = readme.read_text(encoding="utf-8")
+
+          win_url = f"https://github.com/{repo}/releases/download/{tag}/FFBuilder-{version}-windows-setup.exe"
+          mac_url = f"https://github.com/{repo}/releases/download/{tag}/FFBuilder-{version}-macos.dmg"
+
+          text = re.sub(
+              r"https://github\.com/[^/\s)]+/[^/\s)]+/releases/download/[^/\s)]+/FFBuilder-[^/\s)]+-windows-setup\.exe",
+              win_url,
+              text,
+          )
+          text = re.sub(
+              r"https://github\.com/[^/\s)]+/[^/\s)]+/releases/download/[^/\s)]+/FFBuilder-[^/\s)]+-macos\.dmg",
+              mac_url,
+              text,
+          )
+          readme.write_text(text, encoding="utf-8")
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md
+          if git diff --cached --quiet; then
+            echo "README download links already up to date."
+            exit 0
+          fi
+          git commit -m "docs: update download links to ${TAG}"
+          git pull --rebase origin main
+          git push origin HEAD:main

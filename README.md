@@ -1,5 +1,8 @@
 # FFBuilder — User Manual
 
+**Download the latest release:**
+[Windows installer](https://github.com/plexlevi/FFBuilder/releases/download/v1.8.1-beta/FFBuilder-1.8.1-beta-windows-setup.exe) · [macOS (Apple Silicon) DMG](https://github.com/plexlevi/FFBuilder/releases/download/v1.8.1-beta/FFBuilder-1.8.1-beta-macos.dmg) · [All releases](https://github.com/plexlevi/FFBuilder/releases)
+
 FFBuilder is a desktop **FFmpeg GUI** for Windows and macOS with a built-in **FFmpeg queue** for converting **multiple files** at once. It has two modes: a simple converter (**Easy**) and a full editor with presets, command preview and queue (**Normal**).
 
 ## Contents
