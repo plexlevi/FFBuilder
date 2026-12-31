@@ -30,6 +30,7 @@ from PySide6.QtWidgets import (
 )
 
 from app.gui_qt.main_window_parts import _CategoryDropFilter, _install_splitter_dots
+from app.gui_qt.main_window_parts.file_list_delegate import FileListDelegate, ROW_HEIGHT
 from app.shared import settings as settings_manager
 from app.shared.i18n import trs
 
@@ -181,6 +182,11 @@ class UiWiringMixin:
         self.browse_files_button = self._w(QPushButton, "browseFilesButton")
         self.clear_files_button = self._w(QPushButton, "clearFilesButton")
         self.files_list_widget = self._w(QListWidget, "filesListWidget")
+        self._files_list_delegate = FileListDelegate(self.files_list_widget)
+        self.files_list_widget.setItemDelegate(self._files_list_delegate)
+        self.files_list_widget.setUniformItemSizes(False)
+        self.files_list_widget.setMouseTracking(True)
+        self.files_list_widget.setMinimumHeight(ROW_HEIGHT * 2 + 12)
         self.metadata_tree = self._w(QTreeWidget, "metadataTreeWidget")
         # Metadata is meant to read as plain content: no inner frame, and it
         # should span the same width as the widgets above and below it.

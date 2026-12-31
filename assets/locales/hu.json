@@ -533,5 +533,8 @@
   "Select at least two videos.": "Jelölj ki legalább két videót.",
   "Keep originals": "Eredetik megtartása",
   "Delete originals after concatenation": "Eredetik törlése összefűzés után",
-  "Delete originals": "Eredetik törlése"
+  "Delete originals": "Eredetik törlése",
+  "Estimated out: ~ {var}": "Becsült kimenet: ~ {var}",
+  "Estimated out: —": "Becsült kimenet: —",
+  "Loading metadata...": "Metaadatok betöltése..."
 }

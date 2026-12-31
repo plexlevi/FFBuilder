@@ -125,6 +125,8 @@ class MainWindow(
         self._auto_run_command: str | None = None
         self._queue_pending_start: bool = False
         self._pending_metadata_paths: set[str] = set()
+        self._file_thumbnails: dict[str, object] = {}
+        self._pending_thumbnail_paths: set[str] = set()
         self._update_check_in_progress = False
         self._update_check_forced = False
         self._update_check_retries_left = 2
@@ -230,6 +232,7 @@ class MainWindow(
         if self.files:
             self.files_list_widget.setCurrentRow(len(self.files) - 1)
         self._update_clear_files_button()
+        self._refresh_file_list_items()
         # Loading (or dropping) files always brings the Conversion tab forward.
         conversion_idx = self.builder_tabs.indexOf(self.conversion_tab)
         if conversion_idx >= 0 and self.builder_tabs.currentIndex() != conversion_idx:
@@ -275,6 +278,9 @@ class MainWindow(
 
         info.pop("__loading__", None)
         self.files[idx] = info
+        self._update_file_row_at(idx)
+        if info.get("video_streams"):
+            self._start_thumbnail_load(file_path, info)
 
         if self.files_list_widget.currentRow() == idx:
             self.current_file_info = info
@@ -369,6 +375,7 @@ class MainWindow(
         updated = dict(self.files[idx])
         updated.update(patch)
         self.files[idx] = updated
+        self._update_file_row_at(idx)
         if self.files_list_widget.currentRow() == idx:
             self.current_file_info = updated
             self._render_metadata(updated)
@@ -416,6 +423,7 @@ class MainWindow(
         idx = self._file_index_by_path.get(file_path, -1)
         if idx >= 0:
             self.files[idx] = enriched_info
+            self._update_file_row_at(idx)
             if self.files_list_widget.currentRow() == idx:
                 self.current_file_info = enriched_info
                 self._render_metadata(enriched_info)

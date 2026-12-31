@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import subprocess
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QRunnable, Signal
@@ -41,6 +42,49 @@ class _MetadataWorker(QRunnable):
                 "error": str(exc),
             }
         self.signals.finished.emit(self._file_path, info)
+
+
+class _ThumbnailWorkerSignals(QObject):
+    finished = Signal(str, bytes)
+
+
+class _ThumbnailWorker(QRunnable):
+    """Extract one small PNG thumbnail frame from a video via ffmpeg."""
+
+    def __init__(self, file_path: str, ffmpeg_bin: str, seek_seconds: float = 0.0) -> None:
+        super().__init__()
+        self._file_path = file_path
+        self._ffmpeg_bin = ffmpeg_bin
+        self._seek_seconds = max(0.0, float(seek_seconds or 0.0))
+        self.signals = _ThumbnailWorkerSignals()
+
+    def run(self) -> None:
+        data = b""
+        try:
+            if self._ffmpeg_bin:
+                cmd = [self._ffmpeg_bin, "-hide_banner", "-loglevel", "error"]
+                if self._seek_seconds > 0:
+                    cmd += ["-ss", f"{self._seek_seconds:.3f}"]
+                cmd += [
+                    "-i", self._file_path,
+                    "-frames:v", "1",
+                    "-vf", "scale=236:-2",
+                    "-f", "image2pipe",
+                    "-vcodec", "png",
+                    "-",
+                ]
+                result = subprocess.run(
+                    cmd,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.DEVNULL,
+                    timeout=15,
+                    check=False,
+                )
+                if result.returncode == 0 and result.stdout:
+                    data = bytes(result.stdout)
+        except Exception:
+            data = b""
+        self.signals.finished.emit(self._file_path, data)
 
 
 class _HardwareStatusWorkerSignals(QObject):

@@ -63,6 +63,7 @@ from .workers import (
     _HardwareStatusWorker,
     _LoudnessWorker,
     _MetadataWorker,
+    _ThumbnailWorker,
     _UpdateCheckWorker,
     _UpdateDownloadWorker,
 )
@@ -74,6 +75,7 @@ __all__ = [
     "_HardwareStatusWorker",
     "_LoudnessWorker",
     "_MetadataWorker",
+    "_ThumbnailWorker",
     "_install_splitter_dots",
     "_UpdateCheckWorker",
     "_UpdateDownloadWorker",

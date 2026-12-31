@@ -222,10 +222,13 @@ class RunFlowMixin:
 
     def _on_command_text_edited(self) -> None:
         """Kézi szerkesztés: a preset inaktívvá válik, a parancs lesz az elsődleges."""
-        if self._command_updating or self._command_manual:
+        if self._command_updating:
             return
-        self._command_manual = True
-        self._update_command_mode_visual()
+        if not self._command_manual:
+            self._command_manual = True
+            self._update_command_mode_visual()
+        if hasattr(self, "_refresh_file_list_items"):
+            self._refresh_file_list_items()
 
     def _update_command_mode_visual(self) -> None:
         """Vizuális visszajelzés, amíg a preset aktív (félkövér + akcentus keret)."""
@@ -295,6 +298,8 @@ class RunFlowMixin:
         self._set_command_text(cmd_macros.ensure_overwrite_flag(cmd))
         self._command_input_snapshot = input_path
         self._command_output_snapshot = output_path
+        if hasattr(self, "_refresh_file_list_items"):
+            self._refresh_file_list_items()
 
     def _prepare_run_command(self, command: str) -> str | None:
         """Normalize ``-y`` and resolve an existing output file before running."""
@@ -379,6 +384,8 @@ class RunFlowMixin:
         self._command_output_snapshot = output_path
         self._set_command_text(cmd_macros.ensure_overwrite_flag(command))
         self._update_command_mode_visual()
+        if hasattr(self, "_refresh_file_list_items"):
+            self._refresh_file_list_items()
         self._set_status(trs("Default state restored"), 2500)
 
     def _open_settings(self) -> None:

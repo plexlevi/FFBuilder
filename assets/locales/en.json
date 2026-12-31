@@ -434,5 +434,8 @@
   "Select at least two videos.": "Select at least two videos.",
   "Keep originals": "Keep originals",
   "Delete originals after concatenation": "Delete originals after concatenation",
-  "Delete originals": "Delete originals"
+  "Delete originals": "Delete originals",
+  "Estimated out: ~ {var}": "Estimated out: ~ {var}",
+  "Estimated out: —": "Estimated out: —",
+  "Loading metadata...": "Loading metadata..."
 }

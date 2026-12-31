@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, Qt, QUrl
-from PySide6.QtGui import QDesktopServices
+from PySide6.QtCore import QEvent, QSize, Qt, QUrl
+from PySide6.QtGui import QDesktopServices, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
     QDialog,
@@ -17,9 +17,10 @@ from PySide6.QtWidgets import (
     QTreeWidgetItem,
 )
 
-from app.domain import video_concat
-from app.shared.i18n import trs
+from app.domain import command_size_estimator, video_concat
+from app.gui_qt.easy.easy_presets import format_estimated_size
 from app.gui_qt.main_window_parts import (
+    _ThumbnailWorker,
     build_metadata_columns,
     compute_output_path_with_suffix,
     default_file_info_save_path,
@@ -33,6 +34,16 @@ from app.gui_qt.main_window_parts import (
     resolve_selected_file_info,
     remove_paths_from_loudness_state,
 )
+from app.gui_qt.main_window_parts.file_list_delegate import (
+    ROLE_FILENAME,
+    ROLE_HAS_VIDEO,
+    ROLE_META1,
+    ROLE_META2,
+    ROLE_PATH,
+    ROLE_THUMBNAIL,
+    ROW_HEIGHT,
+)
+from app.shared.i18n import trs
 
 _META_FIELDS = [
     ("Path", "path"),
@@ -89,6 +100,44 @@ _EASY_META_FIELDS = [
 ]
 
 
+_CODEC_DISPLAY = {
+    "H264": "H.264",
+    "AVC": "H.264",
+    "AVC1": "H.264",
+    "H265": "H.265",
+    "HEVC": "H.265",
+    "H265HEVC": "H.265",
+    "VP9": "VP9",
+    "VP8": "VP8",
+    "AV1": "AV1",
+    "PRORES": "ProRes",
+    "MPEG4": "MPEG-4",
+    "MPEG2VIDEO": "MPEG-2",
+    "MP3": "MP3",
+    "AAC": "AAC",
+    "AC3": "AC3",
+    "FLAC": "FLAC",
+    "OPUS": "Opus",
+}
+
+
+def _clean_meta_value(value: object) -> str:
+    text = str(value or "").strip()
+    if text.lower() in ("", "—", "unknown", "none", "n/a", "no audio"):
+        return ""
+    if text.lower().startswith("n/a"):
+        return ""
+    return text
+
+
+def _format_codec_label(codec: object) -> str:
+    raw = _clean_meta_value(codec)
+    if not raw:
+        return ""
+    key = raw.upper().replace(".", "").replace("-", "").strip()
+    return _CODEC_DISPLAY.get(key, raw)
+
+
 class FileMetadataMixin:
     def _update_clear_files_button(self) -> None:
         has_selection = bool(self.files_list_widget.selectedItems())
@@ -126,11 +175,153 @@ class FileMetadataMixin:
             if str(item.get("path", "") or "")
         }
 
+    def _command_size_params(self) -> command_size_estimator.CommandSizeParams:
+        if not hasattr(self, "command_preview"):
+            return command_size_estimator.CommandSizeParams(invalid=True)
+        return command_size_estimator.parse_command_params(
+            self.command_preview.toPlainText()
+        )
+
+    def _apply_file_item_display(
+        self,
+        item: QListWidgetItem,
+        info: dict,
+        params: command_size_estimator.CommandSizeParams | None,
+    ) -> None:
+        path = str(info.get("path", "") or "")
+        filename = str(info.get("filename", "") or Path(path).name)
+        item.setText(filename)
+        item.setData(ROLE_PATH, path)
+        item.setData(ROLE_FILENAME, filename)
+        item.setSizeHint(QSize(0, ROW_HEIGHT))
+
+        loading = bool(info.get("__loading__"))
+        if loading:
+            meta1 = trs("Loading metadata...")
+            estimated_text = trs("Estimated out: —")
+        else:
+            parts: list[str] = []
+            video_codec = _format_codec_label(info.get("codec", ""))
+            resolution = _clean_meta_value(info.get("resolution", ""))
+            fps = _clean_meta_value(info.get("fps", ""))
+            if video_codec:
+                parts.append(video_codec)
+            if resolution:
+                parts.append(resolution)
+            if fps and resolution:
+                parts.append(f"{fps} fps")
+            if not parts:
+                audio = _clean_meta_value(info.get("audio", ""))
+                if audio:
+                    audio_codec = _format_codec_label(audio.split(",", 1)[0])
+                    if audio_codec:
+                        parts.append(audio_codec)
+                sample_rate = _clean_meta_value(info.get("audio_sample_rate", ""))
+                if sample_rate:
+                    parts.append(sample_rate)
+                channels = (
+                    _clean_meta_value(info.get("audio_channel_layout", ""))
+                    or _clean_meta_value(info.get("audio_channels", ""))
+                )
+                if channels:
+                    parts.append(channels)
+            meta1 = " | ".join(parts) if parts else trs("Unknown")
+
+            estimated_bytes = 0
+            if params is not None:
+                try:
+                    estimated_bytes = command_size_estimator.estimate_output_bytes(
+                        params, info
+                    )
+                except Exception:
+                    estimated_bytes = 0
+            if estimated_bytes > 0:
+                estimated_text = trs("Estimated out: ~ {var}").replace(
+                    "{var}", format_estimated_size(estimated_bytes)
+                )
+            else:
+                estimated_text = trs("Estimated out: —")
+
+        meta2 = " | ".join(
+            p for p in (_clean_meta_value(info.get("size", "")), estimated_text) if p
+        )
+
+        item.setData(ROLE_META1, meta1)
+        item.setData(ROLE_META2, meta2)
+        has_video = bool(info.get("video_streams")) or bool(
+            _clean_meta_value(info.get("codec", ""))
+        )
+        item.setData(ROLE_HAS_VIDEO, has_video)
+        item.setData(ROLE_THUMBNAIL, self._file_thumbnails.get(path))
+
+    def _refresh_file_list_items(
+        self, params: command_size_estimator.CommandSizeParams | None = None
+    ) -> None:
+        if not hasattr(self, "files_list_widget"):
+            return
+        if params is None:
+            params = self._command_size_params()
+        for row, info in enumerate(self.files):
+            item = self.files_list_widget.item(row)
+            if item is None:
+                continue
+            self._apply_file_item_display(item, info, params)
+        self.files_list_widget.viewport().update()
+
+    def _update_file_row_at(
+        self, idx: int, params: command_size_estimator.CommandSizeParams | None = None
+    ) -> None:
+        if not hasattr(self, "files_list_widget"):
+            return
+        if idx < 0 or idx >= len(self.files):
+            return
+        item = self.files_list_widget.item(idx)
+        if item is None:
+            return
+        if params is None:
+            params = self._command_size_params()
+        self._apply_file_item_display(item, self.files[idx], params)
+        self.files_list_widget.viewport().update()
+
+    def _start_thumbnail_load(self, file_path: str, info: dict) -> None:
+        if not file_path or not self._ffmpeg_bin:
+            return
+        if (
+            file_path in self._pending_thumbnail_paths
+            or file_path in self._file_thumbnails
+        ):
+            return
+        if not info.get("video_streams"):
+            return
+        self._pending_thumbnail_paths.add(file_path)
+        try:
+            duration = float(info.get("__duration_seconds", 0.0) or 0.0)
+        except (TypeError, ValueError):
+            duration = 0.0
+        seek_seconds = min(1.0, duration * 0.1) if duration > 1.0 else 0.0
+        worker = _ThumbnailWorker(
+            file_path, self._ffmpeg_bin, seek_seconds=seek_seconds
+        )
+        worker.signals.finished.connect(self._on_thumbnail_load_finished)
+        self._thread_pool.start(worker)
+
+    def _on_thumbnail_load_finished(self, file_path: str, png_bytes: bytes) -> None:
+        self._pending_thumbnail_paths.discard(file_path)
+        idx = self._file_index_by_path.get(file_path, -1)
+        if idx < 0 or not png_bytes:
+            return
+        pixmap = QPixmap()
+        if not pixmap.loadFromData(png_bytes):
+            return
+        self._file_thumbnails[file_path] = pixmap
+        self._update_file_row_at(idx)
+
     def _make_files_list_item(self, info: dict) -> QListWidgetItem:
         path = str(info.get("path", "") or "")
         filename = str(info.get("filename", "") or Path(path).name)
         item = QListWidgetItem(filename)
         item.setData(Qt.ItemDataRole.UserRole, path)
+        self._apply_file_item_display(item, info, None)
         return item
 
     def _rebuild_files_list_widget(self, *, current_row: int | None = None) -> None:
@@ -147,6 +338,7 @@ class FileMetadataMixin:
                 self.files_list_widget.setCurrentRow(-1)
         finally:
             self.files_list_widget.blockSignals(False)
+        self._refresh_file_list_items()
 
     def _on_files_rows_moved(self, *_args) -> None:
         """Keep ``self.files`` in the same order as the drag-reordered list."""
@@ -175,6 +367,8 @@ class FileMetadataMixin:
     def _on_clear_files(self) -> None:
         self.files.clear()
         self._file_index_by_path.clear()
+        self._file_thumbnails.clear()
+        self._pending_thumbnail_paths.clear()
         self._manual_analysis_paths.clear()
         self._pending_metadata_paths.clear()
         self._pending_loudness_paths.clear()
