@@ -13,6 +13,7 @@ Environment variables:
     SKIP_PIP=1         Skip pip install of requirements / PyInstaller
     AUTO_INSTALL_INNO=1  Try winget/choco automatically if ISCC is missing
     ISCC               Explicit path to Inno Setup's ISCC.exe
+    SKIP_README_UPDATE=1  Do not update/commit/push README download links after build
 """
 
 from __future__ import annotations
@@ -225,6 +226,78 @@ def try_install_inno() -> bool:
     return False
 
 
+def update_readme_links_after_build(version: str) -> None:
+    """Update README download links and commit/push them for local builds.
+
+    Skipped automatically in CI (GITHUB_ACTIONS/CI) and when
+    SKIP_README_UPDATE=1, so automated installer builds stay side-effect free.
+    """
+    if os.environ.get("GITHUB_ACTIONS", "").strip() or os.environ.get("CI", "").strip():
+        return
+    if os.environ.get("SKIP_README_UPDATE", "0").strip() == "1":
+        return
+    git = shutil.which("git")
+    if not git:
+        return
+    try:
+        inside = subprocess.run(
+            [git, "rev-parse", "--is-inside-work-tree"],
+            cwd=str(ROOT), capture_output=True, text=True, check=False,
+        )
+        if inside.returncode != 0 or inside.stdout.strip().lower() != "true":
+            return
+        branch = subprocess.run(
+            [git, "rev-parse", "--abbrev-ref", "HEAD"],
+            cwd=str(ROOT), capture_output=True, text=True, check=False,
+        )
+        if branch.returncode != 0 or branch.stdout.strip() in ("", "HEAD"):
+            return
+    except Exception:
+        return
+
+    tag = version if str(version).lower().startswith("v") else f"v{version}"
+    updater = ROOT / "tools" / "update_readme_links.py"
+    if not updater.is_file():
+        return
+    update = subprocess.run(
+        [sys.executable, str(updater), "--tag", tag],
+        cwd=str(ROOT), check=False,
+    )
+    if update.returncode != 0:
+        raise SystemExit("Failed to update README download links.")
+
+    status = subprocess.run(
+        [git, "status", "--porcelain", "README.md"],
+        cwd=str(ROOT), capture_output=True, text=True, check=False,
+    )
+    if not status.stdout.strip():
+        print(f"README download links already point to {tag}.")
+        return
+
+    subprocess.run([git, "add", "README.md"], cwd=str(ROOT), check=True)
+    committed = subprocess.run(
+        [git, "commit", "-m", f"docs: update download links to {tag}", "--", "README.md"],
+        cwd=str(ROOT), check=False,
+    )
+    if committed.returncode != 0:
+        raise SystemExit("Failed to commit README download link update.")
+
+    remote = subprocess.run(
+        [git, "remote", "get-url", "origin"],
+        cwd=str(ROOT), capture_output=True, text=True, check=False,
+    )
+    if remote.returncode != 0:
+        print("No git origin remote; README update committed locally.")
+        return
+    pushed = subprocess.run(
+        [git, "push", "origin", "HEAD"],
+        cwd=str(ROOT), check=False,
+    )
+    if pushed.returncode != 0:
+        raise SystemExit("Failed to push README download link update.")
+    print(f"README download links updated, committed and pushed for {tag}.")
+
+
 def main() -> int:
     app_name = os.environ.get("APP_NAME", "").strip() or "FFBuilder"
     version = read_version()
@@ -319,6 +392,7 @@ def main() -> int:
     print("Done.")
     print(f"App folder:  {app_dist_dir}")
     print(f"Installer:   {setup_path}")
+    update_readme_links_after_build(version)
     return 0
 
 

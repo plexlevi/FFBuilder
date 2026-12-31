@@ -430,7 +430,8 @@ echo "DMG: $DMG_PATH"
 
 if [[ "$DO_RELEASE_AUTOMATION" == "1" ]]; then
   echo "Preparing git release..."
-  git add app/shared/version.py
+  "$PYTHON_BIN" "$ROOT_DIR/tools/update_readme_links.py" --tag "$RELEASE_TAG"
+  git add app/shared/version.py README.md
 
   if git diff --cached --quiet; then
     echo "No version change to commit; skipping release automation."
