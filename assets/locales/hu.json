@@ -530,5 +530,8 @@
   "Trim start": "Kezdet",
   "Trim end": "Vége",
   "Concatenate selected videos": "Kijelölt videók összefűzése",
-  "Select at least two videos.": "Jelölj ki legalább két videót."
+  "Select at least two videos.": "Jelölj ki legalább két videót.",
+  "Keep originals": "Eredetik megtartása",
+  "Delete originals after concatenation": "Eredetik törlése összefűzés után",
+  "Delete originals": "Eredetik törlése"
 }

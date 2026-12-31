@@ -589,6 +589,9 @@ class RunFlowMixin:
 
         if queue_item is not None:
             queue_result = apply_queue_item_finish_state(queue_item, exit_code, self._user_stopped)
+            delete_failures: list[str] = []
+            if queue_item.status == "Done":
+                delete_failures = self._delete_concat_originals(queue_item)
             _q_status = "success" if exit_code == 0 else ("stopped" if self._user_stopped else "error")
             self.append_conversion_log(queue_item.input_path, queue_item.output_path, _q_status, exit_code, self._ffmpeg_full_log)
             self._set_status(queue_result["status_text"], int(queue_result["timeout_ms"]))
@@ -598,6 +601,12 @@ class RunFlowMixin:
             self._save_queue_state()
             self._refresh_queue_view()
             self._sync_easy_after_run_state()
+            if delete_failures:
+                QMessageBox.warning(
+                    self,
+                    trs("Delete originals"),
+                    "\n".join(delete_failures),
+                )
 
             if bool(queue_result.get("start_next_queue")):
                 QTimer.singleShot(0, self._start_next_queue_item)

@@ -248,8 +248,12 @@ class FileMetadataMixin:
 
         menu = QMenu(self.files_list_widget)
         queue_action = menu.addAction(trs("Add to queue"))
-        concat_action = menu.addAction(trs("Concatenate selected videos"))
-        concat_action.setEnabled(len(selected_video_paths) >= 2)
+        concat_menu = menu.addMenu(trs("Concatenate selected videos"))
+        concat_keep_action = concat_menu.addAction(trs("Keep originals"))
+        concat_delete_action = concat_menu.addAction(
+            trs("Delete originals after concatenation")
+        )
+        concat_menu.menuAction().setEnabled(len(selected_video_paths) >= 2)
         audio_swap_action = menu.addAction(trs("Audio swap..."))
         audio_swap_action.setEnabled(
             bool(self.files_list_widget.selectedItems()) or self.files_list_widget.currentRow() >= 0
@@ -275,8 +279,10 @@ class FileMetadataMixin:
         if action == queue_action:
             self._enqueue_current_file()
             self._show_queue_tab()
-        elif action == concat_action:
-            self._concatenate_selected_videos()
+        elif action == concat_keep_action:
+            self._concatenate_selected_videos(delete_originals=False)
+        elif action == concat_delete_action:
+            self._concatenate_selected_videos(delete_originals=True)
         elif action == audio_swap_action:
             self._open_audio_swap_dialog()
         elif action is not None and play_action is not None and action == play_action:
@@ -294,7 +300,7 @@ class FileMetadataMixin:
         elif action == clear_all_action:
             self._on_clear_files()
 
-    def _concatenate_selected_videos(self) -> None:
+    def _concatenate_selected_videos(self, delete_originals: bool = False) -> None:
         """Queue a stream-copy concatenation of selected videos in list order."""
         paths = [
             path for path in self._selected_media_paths()
@@ -342,7 +348,13 @@ class FileMetadataMixin:
                 except (TypeError, ValueError):
                     pass
 
-        self._enqueue_concat_job(paths, output_path, command, total_duration)
+        self._enqueue_concat_job(
+            paths,
+            output_path,
+            command,
+            total_duration,
+            delete_inputs=paths if delete_originals else None,
+        )
 
     def _run_audio_analysis_for_selection(self) -> None:
         """Analyse the selected file, or all selected files in the background."""

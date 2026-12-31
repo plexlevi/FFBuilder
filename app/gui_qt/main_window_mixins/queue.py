@@ -22,7 +22,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
-from app.domain import cmd_macros
+from app.domain import cmd_macros, video_concat
 from app.gui_qt.dialogs.output_collision_dialog import OVERWRITE, RENAME, ask_output_collision
 from app.gui_qt.main_window_parts import (
     _ConversionQueueItem,
@@ -107,6 +107,7 @@ class QueueFlowMixin:
                     "duration_seconds": float(item.duration_seconds),
                     "status": status,
                     "exit_code": item.exit_code,
+                    "delete_inputs": list(item.delete_inputs),
                 }
             )
         settings_manager.save_settings({_QUEUE_SETTINGS_KEY: serialized})
@@ -138,6 +139,12 @@ class QueueFlowMixin:
             if status in ("Running", "Deferred"):
                 status = "Waiting"
 
+            raw_delete_inputs = entry.get("delete_inputs", [])
+            delete_inputs = (
+                [str(p) for p in raw_delete_inputs if str(p or "").strip()]
+                if isinstance(raw_delete_inputs, list)
+                else []
+            )
             item = _ConversionQueueItem(
                 queue_id=queue_id,
                 label=label,
@@ -147,6 +154,7 @@ class QueueFlowMixin:
                 duration_seconds=float(entry.get("duration_seconds", 0.0) or 0.0),
                 status=status,
                 exit_code=entry.get("exit_code"),
+                delete_inputs=delete_inputs,
             )
             loaded.append(item)
             max_id = max(max_id, queue_id)
@@ -461,6 +469,7 @@ class QueueFlowMixin:
         output_path: str,
         command: str,
         duration_seconds: float = 0.0,
+        delete_inputs: list[str] | None = None,
     ) -> None:
         """Add a pre-built concatenation job to the queue."""
         if len(paths) < 2 or not output_path or not command:
@@ -473,6 +482,7 @@ class QueueFlowMixin:
             output_path=str(output_path),
             command=command,
             duration_seconds=float(duration_seconds or 0.0),
+            delete_inputs=list(delete_inputs or []),
         )
         self._queue_next_id += 1
         self._queue_items.append(queue_item)
@@ -609,10 +619,39 @@ class QueueFlowMixin:
         self._refresh_queue_view()
         self._set_status(trs("Output path updated ({var} items)").replace("{var}", str(len(selected_ids)), 1), 2500)
 
+    def _cleanup_removed_queue_items(self, removed_items: list[_ConversionQueueItem]) -> None:
+        if not removed_items:
+            return
+        remaining_lists = {
+            video_concat.extract_concat_list_path(item.command)
+            for item in self._queue_items
+        }
+        remaining_lists.discard("")
+        seen: set[str] = set()
+        for item in removed_items:
+            list_path = video_concat.extract_concat_list_path(item.command)
+            if list_path and list_path not in remaining_lists and list_path not in seen:
+                seen.add(list_path)
+                video_concat.remove_concat_list_file(list_path)
+
+    def _delete_concat_originals(self, queue_item: _ConversionQueueItem) -> list[str]:
+        """Delete concat inputs after a successful run if requested."""
+        inputs = list(getattr(queue_item, "delete_inputs", []) or [])
+        if not inputs or queue_item.status != "Done":
+            return []
+        output_path = self._queue_actual_output_path(queue_item)
+        result = video_concat.delete_originals(inputs, output_path)
+        queue_item.delete_inputs = []
+        return list(result.get("failed", []))
+
     def _remove_done_queue_items(self) -> None:
+        removed = [
+            item for item in self._queue_items if item.status in ("Done", "Skipped")
+        ]
         self._queue_items = [
             item for item in self._queue_items if item.status not in ("Done", "Skipped")
         ]
+        self._cleanup_removed_queue_items(removed)
         self._save_queue_state()
         self._refresh_queue_view()
         self._refresh_queue_controls()
@@ -627,7 +666,9 @@ class QueueFlowMixin:
         } - ({active_id} if active_id is not None else set())
         if not ids_to_remove:
             return
+        removed = [item for item in self._queue_items if item.queue_id in ids_to_remove]
         self._queue_items = [item for item in self._queue_items if item.queue_id not in ids_to_remove]
+        self._cleanup_removed_queue_items(removed)
         self._save_queue_state()
         self._refresh_queue_view()
         self._refresh_queue_controls()
@@ -635,7 +676,9 @@ class QueueFlowMixin:
     def _clear_queue(self) -> None:
         if self._queue_active_item is not None:
             return
+        removed = list(self._queue_items)
         self._queue_items.clear()
+        self._cleanup_removed_queue_items(removed)
         self._save_queue_state()
         self._refresh_queue_view()
 

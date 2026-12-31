@@ -1,7 +1,11 @@
+from app.domain import video_concat
 from app.domain.video_concat import (
     build_concat_command,
     build_concat_list_content,
+    delete_originals,
+    extract_concat_list_path,
     is_video_path,
+    remove_concat_list_file,
     write_concat_list_file,
 )
 from app.gui_qt.main_window_parts.template_output_helpers import (
@@ -64,3 +68,44 @@ def test_concat_output_always_has_suffix_and_never_overwrites(tmp_path):
     assert find_available_output_path(base, reserved=[str(first), str(second)]) == str(
         tmp_path / "clip_025_concat_001.mp4"
     )
+
+
+def test_extract_and_remove_concat_list_file(tmp_path, monkeypatch):
+    monkeypatch.setattr(video_concat, "_CONCAT_DIR", tmp_path / "concat_lists")
+    first = tmp_path / "a.mp4"
+    second = tmp_path / "b.mp4"
+    first.write_bytes(b"1")
+    second.write_bytes(b"2")
+    list_path = write_concat_list_file([first, second], directory=tmp_path / "concat_lists")
+    cmd = build_concat_command(list_path, tmp_path / "out.mp4")
+
+    extracted = extract_concat_list_path(cmd)
+    assert extracted == str(list_path.resolve())
+    assert remove_concat_list_file(extracted) is True
+    assert not list_path.exists()
+
+    # Unrelated commands / paths outside concat_lists are never removed.
+    outside = tmp_path / "outside.txt"
+    outside.write_text("data", encoding="utf-8")
+    assert extract_concat_list_path(f"ffmpeg -i {outside} out.mp4") == ""
+    assert remove_concat_list_file(outside) is False
+    assert outside.exists()
+
+
+def test_delete_originals_only_when_output_valid(tmp_path):
+    a = tmp_path / "a.mp4"
+    b = tmp_path / "b.mp4"
+    out = tmp_path / "joined.mp4"
+    a.write_bytes(b"a")
+    b.write_bytes(b"b")
+
+    # Missing output: originals must stay.
+    result = delete_originals([a, b], out)
+    assert result["output_ok"] is False
+    assert a.exists() and b.exists()
+
+    out.write_bytes(b"joined")
+    result = delete_originals([a, b], out)
+    assert result["output_ok"] is True
+    assert not a.exists() and not b.exists()
+    assert out.exists()

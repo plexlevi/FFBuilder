@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Iterable
 
 from app.shared.i18n import trs
@@ -18,6 +18,7 @@ class _ConversionQueueItem:
     duration_seconds: float = 0.0
     status: str = "Waiting"
     exit_code: int | None = None
+    delete_inputs: list[str] = field(default_factory=list)
 
 
 def apply_queue_item_finish_state(

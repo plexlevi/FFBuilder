@@ -431,5 +431,8 @@
   "Trim start": "Trim start",
   "Trim end": "Trim end",
   "Concatenate selected videos": "Concatenate selected videos",
-  "Select at least two videos.": "Select at least two videos."
+  "Select at least two videos.": "Select at least two videos.",
+  "Keep originals": "Keep originals",
+  "Delete originals after concatenation": "Delete originals after concatenation",
+  "Delete originals": "Delete originals"
 }
