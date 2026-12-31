@@ -1,178 +1,181 @@
-# FFBuilder — FFmpeg GUI with Queue & Multiple File Conversion
+# FFBuilder — User Manual
 
-FFBuilder is a desktop **FFmpeg GUI** for Windows and macOS. It lets you convert **multiple files** at once through a built-in **FFmpeg queue**, using presets and a clean interface — without typing long FFmpeg command lines.
+FFBuilder is a desktop **FFmpeg GUI** for Windows and macOS with a built-in **FFmpeg queue** for converting **multiple files** at once. It has two modes: a simple converter (**Easy**) and a full editor with presets, command preview and queue (**Normal**).
 
-In short: FFBuilder is an easy-to-use FFmpeg frontend with a batch conversion queue, a simplified Easy mode that looks like a regular media converter, and a full Normal mode with presets, visual parameter controls, editable FFmpeg command preview, and hardware-accelerated encoding.
+## Contents
 
-## Table Of Contents
-
-- [Screenshots](#screenshots)
-- [Installation](#installation)
-  - [Windows — step by step](#windows--step-by-step)
-  - [macOS — step by step](#macos--step-by-step)
-  - [Developer run (from source)](#developer-run-from-source)
-- [FFmpeg GUI](#ffmpeg-gui)
-- [FFmpeg Queue and Multiple Files](#ffmpeg-queue-and-multiple-files)
-- [Features](#features)
-- [Easy Mode](#easy-mode)
-- [Normal Mode](#normal-mode)
-- [Hardware Acceleration](#hardware-acceleration)
-- [Who Is This For?](#who-is-this-for)
-- [Typical Workflow](#typical-workflow)
-- [Frequently Asked Questions](#frequently-asked-questions)
-- [Command Line Options](#command-line-options)
-- [Building The App](#building-the-app)
-- [Planned](#planned)
-
-## Screenshots
-
-**Easy mode — simple converter view with format tiles, quality slider, linked target bitrate and estimated output size**
-
-![FFBuilder Easy mode](docs/screenshots/easy-mode.png)
-
-**Easy mode — audio-only format (Video section collapses and becomes inactive)**
-
-![FFBuilder Easy mode audio only](docs/screenshots/easy-mode-audio.png)
-
-**Normal mode — Conversion tab with file metadata, preset selector and editable FFmpeg command preview**
-
-![FFBuilder Normal mode conversion](docs/screenshots/normal-mode.png)
-
-**Presets tab — categorized FFmpeg presets with description and command preview**
-
-![FFBuilder Presets tab](docs/screenshots/presets-tab.png)
-
-**Queue tab — batch conversion of multiple files with the FFmpeg queue**
-
-![FFBuilder Queue tab](docs/screenshots/queue-tab.png)
+1. [Installation](#installation)
+2. [Easy mode](#easy-mode)
+3. [Normal mode](#normal-mode)
+4. [Advanced — building your own FFmpeg commands](#advanced--building-your-own-ffmpeg-commands)
+5. [Hardware acceleration](#hardware-acceleration)
+6. [Command line options](#command-line-options)
+7. [Building from source](#building-from-source)
+8. [FAQ](#faq)
 
 ## Installation
 
-FFBuilder is distributed as a ready-to-use installer on the [GitHub Releases](https://github.com/plexlevi/FFBuilder/releases) page. FFmpeg does **not** need to be installed manually: on first start FFBuilder detects that FFmpeg is missing and automatically installs it for you.
+FFBuilder is distributed on the [GitHub Releases](https://github.com/plexlevi/FFBuilder/releases/latest) page. FFmpeg does not have to be installed manually: on first start FFBuilder detects that it is missing and installs it automatically.
 
-### Windows — step by step
+### Windows
 
-1. Open the [latest release](https://github.com/plexlevi/FFBuilder/releases/latest) and download **`FFBuilder-<version>-windows-setup.exe`**.
-2. Run the downloaded `.exe`. If Windows SmartScreen shows a warning (the installer is not code-signed yet), click **More info** → **Run anyway**.
-3. Follow the installer wizard: choose the destination folder (default: `C:\Program Files\FFBuilder`), optionally enable the desktop icon, then click **Install**.
-4. At the end of the wizard, click **Finish** (with “Launch FFBuilder” enabled FFBuilder starts immediately).
-5. **FFmpeg installation on first start:** if FFmpeg/FFprobe is not found, FFBuilder opens the **FFmpeg installer** dialog and starts the installation automatically — no Start button needed.
-   - It first tries the system package manager (`winget install Gyan.FFmpeg`, then Chocolatey / Scoop).
-   - If that is not available, it downloads and extracts the FFmpeg binaries to:
-     `C:\Users\<username>\Documents\FFBuilder\binaries\windows\ffmpeg.exe` and `ffprobe.exe`.
-   - When the installation finishes, click **OK** in the success message; the installer dialog closes automatically and FFBuilder is ready to use.
-6. Updates: when a new version is available, click **Download** in the update dialog. FFBuilder downloads the new setup EXE with a progress bar, launches it, and closes itself so the installer can update the files.
+1. Download **`FFBuilder-<version>-windows-setup.exe`** from the latest release.
+2. Run the installer. If SmartScreen warns (*Windows protected your PC*), click **More info → Run anyway** (the installer is not code-signed yet).
+3. Follow the wizard (default folder: `C:\Program Files\FFBuilder`), optionally enable the desktop icon, click **Install**, then **Finish**.
+4. On first launch, if FFmpeg is missing, the **FFmpeg installer** opens and starts automatically — no Start button needed.
+   - It tries `winget install Gyan.FFmpeg` first (then Chocolatey / Scoop), or downloads `ffmpeg.exe` / `ffprobe.exe` to `C:\Users\<user>\Documents\FFBuilder\binaries\windows\`.
+   - When it finishes, click **OK** in the success message; the installer window closes automatically.
+5. **Updates:** in the update dialog click **Download**. FFBuilder downloads the new setup EXE with a progress bar, starts it and closes itself so the installer can replace the old version.
+6. **Uninstall:** *Settings → Apps → Installed apps* → FFBuilder → Uninstall (or Start menu → *Uninstall FFBuilder*).
 
-**Uninstall:** open *Settings → Apps → Installed apps* (or Start menu → *Uninstall FFBuilder*), select FFBuilder and click Uninstall.
+> Windows 11 on ARM is supported: the x64 build runs with Windows x64 emulation and the installer accepts both x64 and ARM64 Windows 11.
 
-**Notes:**
-- Windows 11 on ARM is supported (the x64 build runs with Windows' built-in x64 emulation; the installer accepts both x64 and ARM64 Windows 11).
-- If you prefer, you can install FFmpeg yourself with `winget install Gyan.FFmpeg`; FFBuilder will find it automatically.
+### macOS
 
-### macOS — step by step
-
-1. Open the [latest release](https://github.com/plexlevi/FFBuilder/releases/latest) and download **`FFBuilder-<version>-macos.dmg`** (Apple Silicon / arm64 build).
-2. Double-click the `.dmg` to open it.
-3. Drag **FFBuilder.app** onto the **Applications** folder shortcut in the DMG window.
-4. Eject the DMG, then open **FFBuilder** from *Applications*.
-5. If macOS Gatekeeper blocks the first launch:
-   - Open *System Settings → Privacy & Security*, scroll down and click **Open Anyway** for FFBuilder, or
-   - Right-click FFBuilder.app in Finder and choose **Open**, or
-   - Run in Terminal once:
+1. Download **`FFBuilder-<version>-macos.dmg`** from the latest release (Apple Silicon / arm64).
+2. Open the DMG and drag **FFBuilder.app** into **Applications**.
+3. On first launch macOS Gatekeeper may block the app:
+   - *System Settings → Privacy & Security → Open Anyway*, or right-click the app → **Open**, or run once:
      ```bash
      xattr -dr com.apple.quarantine /Applications/FFBuilder.app
      ```
-6. **FFmpeg installation on first start:** if FFmpeg/FFprobe is not found, the **FFmpeg installer** dialog opens and starts automatically.
-   - It first tries Homebrew (`brew install ffmpeg`) if available, then downloads the FFmpeg/FFprobe binaries to:
-     `~/Documents/FFBuilder/binaries/macos/`
-   - When it finishes, click **OK**; the installer dialog closes automatically.
-   - If you prefer, install FFmpeg manually with `brew install ffmpeg` — FFBuilder finds it in Homebrew's paths automatically.
-7. Updates: in the update dialog click **Download**. FFBuilder downloads the DMG with a progress bar, copies the new app to `/Applications` and relaunches automatically.
+4. On first launch, if FFmpeg is missing, the **FFmpeg installer** starts automatically.
+   - It tries Homebrew (`brew install ffmpeg`) if available, otherwise downloads FFmpeg/FFprobe into `~/Documents/FFBuilder/binaries/macos/`.
+   - Click **OK** on the success message and the installer window closes automatically.
+5. **Updates:** click **Download** in the update dialog — FFBuilder downloads the DMG, installs the new app to `/Applications` and relaunches automatically.
 
-### Developer run (from source)
+### Run from source
 
-FFBuilder needs **FFmpeg** and **FFprobe** (available in `PATH`, or via Homebrew / the app's built-in FFmpeg installer).
+Requires Python 3.10+, PySide6 (see `requirements.txt`) and FFmpeg/FFprobe (can also be installed by the app).
 
 ```bash
 python -m venv .venv
-source .venv/bin/activate          # Windows: .venv\Scripts\activate
+source .venv/bin/activate           # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-python main.py
+python main.py                      # or: python main.py --easy
 ```
 
-- macOS: `brew install ffmpeg` (optional, FFBuilder can also download it).
-- Windows: `winget install Gyan.FFmpeg` (optional, FFBuilder can also install/download it).
+## Easy mode
 
-Requirements: Python 3.10+ and PySide6 (see `requirements.txt`).
+![FFBuilder Easy mode](docs/screenshots/easy-mode.png)
 
-## FFmpeg GUI
+Easy mode is a simple converter view. Click **Easy** in the top bar to switch to it (the settings are shared with Normal mode).
 
-FFBuilder is an **FFmpeg GUI** that brings the most useful FFmpeg features into one desktop window:
+1. **Load files** — drag & drop videos/audio anywhere onto the window, or click **Choose files**. Select a file in the list to load its metadata.
+2. **Pick a format tile** — MP4 (H.264), MP4 (H.265), MOV (ProRes), MKV, WebM (VP9), MP3, M4A, WAV or FLAC.
+3. **Adjust settings** in the right inspector. Labels show the opened file's metadata in parentheses, e.g. `Codec (H264)`, `Resolution (1280x720)`, `FPS (25)`, `Target bitrate (504 kb/s)`, `Audio codec (AAC)`, `Sample rate (48000 Hz)`.
+   - **Video:** Codec, Resolution (Original / 4K / 1080p / 720p / 480p / 360p), FPS, Quality slider, Target bitrate, Speed, Profile.
+   - **Audio:** Audio codec, Bitrate, Channels, Sample rate, Volume (-18 LUFS normalization), Audio tracks.
+   - **Time / Trim:** start, end, full length.
+   - **Output:** file path, filename pattern, faststart.
+   - The quality slider and target bitrate are linked: moving the slider updates the target bitrate in kbps; choosing a target bitrate moves the slider.
+   - The estimated output size takes resolution, FPS and bitrate into account.
+   - Irrelevant controls are disabled and visually muted; for audio-only formats the Video section is collapsed and inactive.
+4. Press **Convert**. All loaded files are converted with these settings; **Stop** cancels the running conversion and **Open folder** opens the output folder after completion.
 
-- Convert video and audio with ready-made presets (MP4, MKV, MOV, WebM, MP3, M4A, WAV, FLAC, and more)
-- Use the **Easy mode** for a simple converter experience with format tiles, quality slider, target bitrate and estimated output size
-- Use the **Normal mode** when you need full control: presets with FFmpeg command preview, visual editor, editable commands, file metadata and conversion logs
-- Automatic hardware acceleration (Apple VideoToolbox, NVIDIA NVENC, Intel QuickSync, AMD AMF) with CPU fallback
-- Runs on Windows and macOS, with English and Hungarian interface
+![FFBuilder Easy mode audio only](docs/screenshots/easy-mode-audio.png)
 
-## FFmpeg Queue and Multiple Files
+## Normal mode
 
-FFBuilder's **FFmpeg queue** is built for processing **multiple files**:
+![FFBuilder Normal mode](docs/screenshots/normal-mode.png)
 
-- Add as many files as you want, choose a preset, then start the **FFmpeg queue** to convert them one after another
-- **Convert multiple files at once** with the same settings — no need to run FFmpeg separately for every file
-- The queue handles output file collisions with overwrite, skip, or automatic numbered filenames (`_001`, `_002`, …)
-- Optional **auto-start**: when a conversion is already running and you add more files to the queue, the queue can start automatically when the current conversion finishes
-- In Easy mode, pressing **Convert** processes every loaded file with the selected format and options
+Click **Normal** in the top bar to use the full editor. The tabs are:
 
-## Features
+### Conversion tab
 
-- **FFmpeg GUI** — a desktop frontend for FFmpeg with a clear, easy-to-use interface
-- **FFmpeg queue** — batch conversion of multiple files with collision handling, automatic numbering (`_001`, `_002`, …), and optional auto-start after a running conversion
-- **FFmpeg multiple files** — load a set of files, apply one preset or Easy mode configuration to all of them, and convert them in one queue
-- **Easy mode** — a simple converter view with format tiles, quality slider, linked target bitrate, estimated output size, and video/audio/trim settings
-- **Normal mode** — full control with templates (presets), editable command preview, visual editor, and queue
-- **Presets** — categorized FFmpeg templates with description and FFmpeg command preview; create your own presets
-- **Audio track replacement** (external audio or tracks from other videos)
-- **Hardware-aware video encoding** — automatically uses the best available GPU encoder with CPU fallback
-- **Audio analysis** — LUFS, LRA, True Peak measurements
-- **Output tools** — resolution scaling, FPS, quality slider, target bitrate, H.264/H.265 profiles, audio codec/bitrate/channels/sample rate, -18 LUFS loudness normalization, trimming, faststart
-- **Easy mode / Normal mode toggle** — switches instantly, settings are shared
-- **Languages** — English and Hungarian
+- **Files** and **File metadata** — load files with **Open** or drag & drop. Right-click a file for **Add to queue**, **Audio swap...**, **Play**, **Open folder**, **Audio analysis**, **Save chart**, **Delete**.
+- **Presets** dropdown — pick a preset from the header (or choose one in the Presets tab and double-click it).
+- **Command preview (editable)** — the exact FFmpeg command for the selected file and preset. You can edit it directly; after manual editing the command becomes the primary source and input/output path changes are remapped.
+- **Visual editor...** — configure FFmpeg parameters with controls and generate a command.
+- **Default state** — restore the visual editor's default command.
+- **Output** — output file path and container format; **Run** starts the conversion.
 
-## Easy Mode
+### Queue tab — FFmpeg queue for multiple files
 
-Easy mode is designed to be foolproof while still giving access to the important parameters:
+![FFBuilder Queue tab](docs/screenshots/queue-tab.png)
 
-- Format tiles: MP4 (H.264), MP4 (H.265/HEVC), MOV (ProRes), MKV, WebM (VP9), MP3, M4A, WAV, FLAC
-- File panel with drag & drop, compact file details, and quick info strip
-- Video: codec, resolution (Original / 4K / 1080p / 720p / 480p / 360p), FPS, quality slider, target bitrate (linked with the quality slider), encoding speed, profile
-- Audio: codec, bitrate, channels, sample rate, -18 LUFS normalization, audio track selection
-- Time / Trim: start, end, full length
-- Output: file path, filename pattern, faststart
-- Live estimated output size based on the selected settings
-- GPU status indicator (e.g. "Apple VideoToolbox · hardware acceleration active")
-- Audio-only formats automatically collapse and disable the Video section
-- Irrelevant controls are visually disabled (e.g. bitrate for PCM/FLAC, audio settings when "No audio" is selected)
-- Format tiles and settings are remembered between sessions
+The queue converts multiple files one after another with the active preset or custom command:
 
-Start directly in Easy mode:
+- Select multiple files in the file list and right-click → **Add to queue** (or use the current file).
+- Queue rows show file, output path and status; drag rows to reorder, double-click a row to edit its command, use the context menu to change output path / open folder / delete.
+- **Clear**, **Clear done**, **Start** and **Stop** control the queue.
+- If the output file already exists, a dialog offers **Overwrite**, **Create new name** (automatic numbering: `_001` → `_002`) or **Skip**.
+- **Settings → Queue → “Start queue automatically when a conversion is running”**: if you start a conversion and add more files to the queue while it runs, the queue starts automatically when the current conversion finishes.
 
-```bash
-python main.py --easy
+### Presets tab
+
+![FFBuilder Presets tab](docs/screenshots/presets-tab.png)
+
+- Presets are grouped into categories (folders). Selecting a preset shows its **description** and FFmpeg **command** preview.
+- **New template** creates a preset; right-click a preset for **Edit**, **Duplicate**, **Move to folder...**, **Export** and **Delete**.
+- Right-click a category folder to create, rename or delete a category; presets can be dragged between categories.
+- Presets are stored in `~/Documents/FFBuilder/Templates/<Category>/*.json`.
+
+### Log tab
+
+Conversion history with time, file, output, status; entries can be cleared, and the log file can be opened from the context menu.
+
+## Advanced — building your own FFmpeg commands
+
+FFBuilder does not hide FFmpeg — the command preview is always visible and editable. You can build commands in three ways:
+
+1. **Edit the command preview directly** on the Conversion tab. The preview text becomes the active command; changing the input/output file updates the paths inside it.
+2. **Use the Visual editor...** button on the Conversion tab (or in the preset editor) to generate a command from parameter controls, then fine-tune the result in the preview.
+3. **Create/modify a preset** in the Presets tab (`New template`), which is then available in the preset dropdown and for queue jobs.
+
+![FFBuilder Visual editor](docs/screenshots/visual-editor.png)
+
+**Visual editor in short:** tick a parameter on the left (for example *Video codec*, *Quality (CRF)*, *Encode preset*), set its value, and the FFmpeg command preview at the bottom updates live. The `?` button next to each row opens its help/documentation; **Default state** resets all parameters. Copy the generated command into the preset editor or edit it directly on the Conversion tab.
+
+**Assemble a command step by step:**
+
+1. Start with the skeleton: `ffmpeg -i {input} ... {output}` — `{input}` and `{output}` are replaced with the real file paths.
+2. Add video options, e.g. `-c:v libx264 -preset medium -crf 20 -pix_fmt yuv420p`.
+3. Add audio options, e.g. `-c:a aac -b:a 192k`.
+4. Add container flags, e.g. `-movflags +faststart` for MP4, or `-c:v copy` to keep the video stream untouched.
+5. Paste it into **Command preview** or into a new preset, pick an input file and press **Run**.
+
+### Preset fields
+
+- **Name** — appears in the preset list/dropdown.
+- **Description** — shown under the preset list.
+- **Command** — the FFmpeg command with placeholders (below). FFBuilder automatically adds `-y` for overwrite.
+- **Output suffix** — appended to the input file name (e.g. `_conv`); empty uses the output naming setting.
+- **Output extension** — e.g. `mp4`, `mp3` (used for the output path and format).
+
+### Placeholders
+
+| Placeholder | Meaning |
+|---|---|
+| `{input}` | Input file path (automatically quoted when needed) |
+| `{output}` | Output file path including the selected extension (e.g. `..._conv.mp4`) |
+| `{output}.mp4` | Same as `{output}`; an explicit extension in the placeholder is replaced by the computed output path |
+| `{recode_audio: -c:a aac -b:a 256k -ar 48000}` | Re-encode every audio track of the input to the given parameters (video stays untouched) |
+| `{map_streams: -c:a aac -b:a 192k}` | Create one output file per audio stream, preserving channel layouts; extension is inferred from `-c:a` |
+| `{map_channel: -c:a pcm_s24le -ar 48000}` | Split every audio channel into a separate mono WAV file |
+| `{compat_audio}` | Convert all audio tracks to Apple/Chromecast-compatible formats (AAC stereo + AC3 surround, track titles/languages) |
+| `{compat_subs}` | Convert all subtitle tracks to `mov_text` with title/language metadata |
+
+**Example custom template:** convert to H.264/AAC MP4:
+
+```text
+ffmpeg -i {input} -c:v libx264 -preset medium -crf 20 -pix_fmt yuv420p -c:a aac -b:a 192k -movflags +faststart {output}
 ```
 
-## Normal Mode
+**Example: replace audio with an external file and keep video untouched:**
 
-- **Conversion tab** — file list, file metadata, preset selector, editable command preview, visual editor, output settings, and run button
-- **Queue tab** — multiple conversion jobs (**FFmpeg queue**); adding items while a conversion is running can automatically start the queue when the current conversion finishes (configurable in Settings)
-- **Presets tab** — categorized presets; selecting one shows its description and FFmpeg command
-- **Log tab** — conversion history
-- **Settings** — output naming (template suffix / custom suffix / numbering), sounds, layout, automatic EBU analysis, FFmpeg console, queue auto-start, language, log retention
+```text
+ffmpeg -i {input} -i "/path/to/new_audio.wav" -map 0:v -map 1:a -c:v copy -c:a aac -b:a 256k {output}
+```
 
-## Hardware Acceleration
+Notes:
 
-At startup FFBuilder detects the machine's GPU once and picks the best available encoder:
+- The command is split into arguments with shell-like syntax; paths with spaces are automatically quoted. Manual edits to a queued item are saved into that queue item, and new files added to the queue capture the current preset/command with their own input/output paths.
+- Easy mode uses its own curated built-in formats/options; user presets and custom commands are used in Normal mode.
+
+## Hardware acceleration
+
+FFBuilder detects the GPU once at startup and automatically selects the best encoder; if no GPU is available it falls back to CPU (`libx264` / `libx265`).
 
 | Platform | GPU | Encoder |
 |---|---|---|
@@ -182,55 +185,9 @@ At startup FFBuilder detects the machine's GPU once and picks the best available
 | Windows | AMD | AMF (`h264_amf`, `hevc_amf`, `av1_amf`) |
 | Any | no GPU | CPU (`libx264`, `libx265`, …) |
 
-If hardware encoding is not available, FFBuilder falls back to CPU encoding automatically. On macOS the native `aac_at` audio encoder is used when available.
+The detected hardware is shown in the top bar. On macOS `aac_at` is used for AAC when available.
 
-## Who Is This For?
-
-- Anyone looking for an **FFmpeg GUI** instead of the command line
-- Users who want to convert **multiple files** with FFmpeg using a **queue**
-- FFmpeg users who prefer a GUI workflow with editable commands
-- Users who reuse the same conversion settings often
-
-## Typical Workflow
-
-**Easy mode**
-
-1. Load files (drag & drop or click to browse)
-2. Pick a format tile
-3. Adjust resolution, quality, FPS, audio and other options as needed
-4. Check the estimated output size and press **Convert** to process all loaded files
-
-**Normal mode**
-
-1. Load files
-2. Choose a preset (for example web, archive, audio export)
-3. Set output path and format
-4. (Optional) Fine-tune options in the visual editor or edit the command directly
-5. Run the conversion or add multiple files to the **FFmpeg queue**
-
-## Frequently Asked Questions
-
-### Is FFBuilder an FFmpeg GUI?
-
-Yes. FFBuilder is a desktop **FFmpeg GUI** for Windows and macOS. It wraps FFmpeg in a graphical interface with presets, a visual parameter editor, an editable command preview, and a conversion queue.
-
-### How do I convert multiple files with FFmpeg?
-
-With FFBuilder you don't need to write a shell loop. Load all the files you want, choose a preset or Easy mode settings, add them to the queue, and start the queue. FFBuilder runs FFmpeg on each file one after another and handles output names and collisions for you.
-
-### Does FFBuilder have an FFmpeg queue?
-
-Yes. FFBuilder has a built-in **FFmpeg queue** where you can collect multiple conversion jobs, reorder them, edit their output paths, and run them in batch. You can also enable automatic queue start after an already running conversion finishes.
-
-### Can FFmpeg convert multiple files at once?
-
-FFmpeg itself is a command-line tool; FFBuilder provides a batch conversion queue so you can convert **multiple files** with one click instead of running FFmpeg manually for each file.
-
-### Does FFBuilder work on Windows and macOS?
-
-Yes. FFBuilder is developed primarily for macOS (Apple Silicon) and Windows (including installers and an automatic FFmpeg installer). It uses PySide6 for the interface.
-
-## Command Line Options
+## Command line options
 
 | Option | Description |
 |---|---|
@@ -238,37 +195,34 @@ Yes. FFBuilder is developed primarily for macOS (Apple Silicon) and Windows (inc
 | `--log-level LEVEL` | Logging level: `DEBUG`, `INFO`, `WARNING`, `ERROR` (default: `WARNING`) |
 | `--fake-version VER` | Pretend the app is this version for the update check |
 
-## Building The App
+## Building from source
 
 ### macOS
 
 ```bash
 cd FFBuilder
-RELEASE_AUTOMATION=off VERSION=1.5.15 bash installers/build_macos.sh
+RELEASE_AUTOMATION=off VERSION=1.5.16-alpha.1 bash installers/build_macos.sh
 ```
 
-The result is `dist/FFBuilder.app` and `dist/FFBuilder-1.5.15-macos.dmg`.
+Result: `dist/FFBuilder.app` and `dist/FFBuilder-1.5.16-alpha.1-macos.dmg`.
 
 ### Windows
 
-Requirements: Python 3.10+ and [Inno Setup 6](https://jrsoftware.org/isdl.php). The build script tries to install Inno Setup automatically via `winget` / `choco` if `ISCC.exe` is not found, otherwise it prints the download link.
-
-From `cmd.exe` (or by double-clicking `build_windows.bat`):
+Requires Python 3.10+ and [Inno Setup 6](https://jrsoftware.org/isdl.php) (the build script tries to install it via `winget` / `choco` if `ISCC.exe` is not found).
 
 ```bat
 cd FFBuilder
 installers\build_windows.bat
 ```
 
-The script reads the version from `app/shared/version.py` (or the `VERSION` environment variable), installs the Python dependencies and PyInstaller, builds the application with its icon and version info, then compiles the Inno Setup installer:
+Result: `dist\FFBuilder\FFBuilder.exe` and `dist\FFBuilder-1.5.16-alpha.1-windows-setup.exe` (the version comes from `app/shared/version.py`; set the `VERSION` environment variable to override it).
 
-- `dist\FFBuilder\FFBuilder.exe` — application folder
-- `dist\FFBuilder-1.5.15-windows-setup.exe` — installer
+Release tags (`v*`) run GitHub Actions to build both the macOS DMG and the Windows installer and attach them to the GitHub Release. The **Build Windows Installer (manual)** workflow builds the Windows installer on demand.
 
-You can also run the **Build Windows Installer (manual)** GitHub Actions workflow to build the installer in CI and download it as an artifact. Release tags (`v*`) build both the macOS DMG and the Windows installer and attach them to the GitHub Release.
+## FAQ
 
-## Planned
+**Is FFBuilder an FFmpeg GUI?** Yes — it is a desktop FFmpeg GUI for Windows and macOS with presets, a visual editor, editable command preview and a conversion queue.
 
-- Linux installer
-- More presets
-- Additional batch operations
+**How do I convert multiple files with FFmpeg?** Load them in FFBuilder, choose a preset (or Easy mode settings), add them to the **FFmpeg queue** (or press Convert in Easy mode), and FFBuilder runs FFmpeg on each file in sequence.
+
+**Does FFBuilder have an FFmpeg queue?** Yes — see the [Queue tab](#queue-tab--ffmpeg-queue-for-multiple-files), including automatic queue start, reordering and collision handling.
