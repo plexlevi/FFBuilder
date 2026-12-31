@@ -17,8 +17,7 @@ from PySide6.QtWidgets import (
 )
 
 from app.domain import cmd_macros
-from app.gui_qt.dialogs.settings_dialog import SettingsDialog
-from app.gui_qt.dialogs.visual_editor_dialog import VisualEditorWidget, build_default_visual_command
+from app.domain.default_command import build_default_visual_command
 from app.gui_qt.main_window_parts import (
     apply_finish_result_to_progress_bar,
     apply_queue_item_finish_state,
@@ -81,6 +80,13 @@ class RunFlowMixin:
         self._timer_progress_update_slot = lambda: self._timer_progress_handler()
         self._progress_timer.timeout.connect(self._timer_progress_update_slot)
         self._progress_timer.start()
+        self._sync_easy_after_run_state(refresh_estimate=False)
+
+    def _sync_easy_after_run_state(self, *, refresh_estimate: bool = True) -> None:
+        if getattr(self, "_ui_mode", "normal") != "easy" or not hasattr(self, "easy_page"):
+            return
+        if hasattr(self, "_sync_easy_state"):
+            self._sync_easy_state(refresh_estimate=refresh_estimate)
 
     def _timer_progress_handler(self) -> None:
         """Timer callback handler for periodic progress updates."""
@@ -160,6 +166,8 @@ class RunFlowMixin:
         output_format = self.output_format_combo.currentText().strip() or "mp4"
         initial_cmd = self.command_preview.toPlainText()
 
+        from app.gui_qt.dialogs.visual_editor_dialog import VisualEditorWidget
+
         dlg = QDialog(self, Qt.WindowType.Window)
         dlg.setWindowTitle(trs("Visual editor"))
         dlg.resize(780, 680)
@@ -223,13 +231,18 @@ class RunFlowMixin:
     def _update_command_mode_visual(self) -> None:
         """Vizuális visszajelzés, amíg a preset aktív (félkövér + akcentus keret)."""
         preset_active = self._active_preset is not None and not self._command_manual
+        accent = get_accent()[0] if preset_active else ""
+        key = (preset_active, accent)
+        if getattr(self, "_command_mode_visual_key", None) == key:
+            return
+        self._command_mode_visual_key = key
 
         font = self.command_preview.font()
-        font.setBold(preset_active)
-        self.command_preview.setFont(font)
+        if font.bold() != preset_active:
+            font.setBold(preset_active)
+            self.command_preview.setFont(font)
 
         if preset_active:
-            accent, _r, _g, _b = get_accent()
             self.command_preview.setStyleSheet(
                 "QPlainTextEdit#commandPreviewTextEdit {"
                 f" border: 1px solid {accent};"
@@ -370,6 +383,8 @@ class RunFlowMixin:
         self._set_status(trs("Default state restored"), 2500)
 
     def _open_settings(self) -> None:
+        from app.gui_qt.dialogs.settings_dialog import SettingsDialog
+
         dlg = SettingsDialog(parent=self)
         dlg.check_updates_requested.connect(self.check_for_updates_manual)
         dlg.exec()
@@ -583,6 +598,7 @@ class RunFlowMixin:
 
             self._save_queue_state()
             self._refresh_queue_view()
+            self._sync_easy_after_run_state()
 
             if bool(queue_result.get("start_next_queue")):
                 QTimer.singleShot(0, self._start_next_queue_item)
@@ -624,6 +640,7 @@ class RunFlowMixin:
         if finish_result.get("play_sound"):
             self._play_notification_sound(str(finish_result["play_sound"]))
         show_finish_error_dialog(self, finish_result)
+        self._sync_easy_after_run_state()
         if schedule_next_queue_start(
             finish_result.get("start_next_delay_ms"),
             self._start_next_queue_item,

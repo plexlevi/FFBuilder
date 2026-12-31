@@ -580,8 +580,10 @@ class EasyPage(QWidget):
             else:
                 self.file_list.setCurrentRow(-1)
             self._syncing_files = False
-        self._has_files = bool(rows)
-        self._refresh_controls()
+        has_files = bool(rows)
+        if has_files != self._has_files:
+            self._has_files = has_files
+            self._refresh_controls()
 
     def dragEnterEvent(self, event) -> None:  # noqa: N802
         if event.mimeData().hasUrls():
@@ -613,10 +615,26 @@ class EasyPage(QWidget):
         )
 
     def _populate_combo(self, combo: QComboBox, options, current_id: str) -> None:
+        desired = [(str(label), str(data)) for label, data in options]
+        existing = [
+            (combo.itemText(i), str(combo.itemData(i)))
+            for i in range(combo.count())
+        ]
+        if existing == desired:
+            idx = combo.findData(current_id)
+            if idx < 0:
+                idx = 0
+            if idx != combo.currentIndex():
+                self._populating_combos = True
+                try:
+                    combo.setCurrentIndex(idx)
+                finally:
+                    self._populating_combos = False
+            return
         self._populating_combos = True
         try:
             combo.clear()
-            for label, data in options:
+            for label, data in desired:
                 combo.addItem(label, data)
             idx = combo.findData(current_id)
             if idx < 0:
@@ -647,9 +665,13 @@ class EasyPage(QWidget):
         kbps = max(1, int(kbps))
         data = str(kbps)
         idx = self.bitrate_combo.findData(data)
+        if idx >= 0 and idx == self.bitrate_combo.currentIndex():
+            return
+        changed_structure = False
         self._populating_combos = True
         try:
             if idx < 0:
+                changed_structure = True
                 # Remove obsolete custom entries, keep the base list intact.
                 for i in reversed(range(self.bitrate_combo.count())):
                     if str(self.bitrate_combo.itemData(i)) not in self._base_bitrate_ids:
@@ -668,7 +690,8 @@ class EasyPage(QWidget):
                 self.bitrate_combo.setCurrentIndex(idx)
         finally:
             self._populating_combos = False
-        self._refresh_controls()
+        if changed_structure:
+            self._refresh_controls()
 
     def set_bitrate_kbps(self, kbps: int) -> None:
         self._ensure_custom_bitrate_item(kbps)
@@ -864,7 +887,10 @@ class EasyPage(QWidget):
         self._set_row_label(ts, "Duration", meta.get("duration", ""))
 
     def set_controls_enabled(self, **flags: bool) -> None:
-        self._enabled_flags.update({k: bool(v) for k, v in flags.items()})
+        new_flags = {k: bool(v) for k, v in flags.items()}
+        if all(self._enabled_flags.get(k) == v for k, v in new_flags.items()):
+            return
+        self._enabled_flags.update(new_flags)
         self._refresh_controls()
 
     def set_video_section_enabled(self, enabled: bool) -> None:
@@ -879,9 +905,10 @@ class EasyPage(QWidget):
 
     def set_busy(self, running: bool) -> None:
         running = bool(running)
-        if running != self._running:
-            self._running = running
-            self._set_source_text(self.convert_button, "Stop" if running else "Convert")
+        if running == self._running:
+            return
+        self._running = running
+        self._set_source_text(self.convert_button, "Stop" if running else "Convert")
         self._refresh_controls()
 
     def _refresh_controls(self) -> None:

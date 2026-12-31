@@ -97,6 +97,7 @@ class TemplateManager:
         self._default_dir = _DEFAULT_DIR
         self._files:     list[Path] = []
         self._templates: list[dict] = []
+        self._categories_cache: list[str] | None = None
         self._load()
 
     # ------------------------------------------------------------------ properties
@@ -108,17 +109,24 @@ class TemplateManager:
 
     # ------------------------------------------------------------------ category API
 
+    def _invalidate_categories_cache(self) -> None:
+        self._categories_cache = None
+
     def categories(self) -> list[str]:
         """Kategórianevek ábécé sorrendben (csak amelyekben van sablon, + üres mappák)."""
-        # Sablonokból
+        if self._categories_cache is not None:
+            return list(self._categories_cache)
         seen: set[str] = set()
         for t in self._templates:
             seen.add(t.get("_category", _GENERAL_CAT))
-        # Üres alkönyvtárak is szerepelnek
-        for d in self._user_dir.iterdir():
-            if d.is_dir():
-                seen.add(d.name)
-        return sorted(seen)
+        try:
+            for d in self._user_dir.iterdir():
+                if d.is_dir():
+                    seen.add(d.name)
+        except OSError:
+            pass
+        self._categories_cache = sorted(seen)
+        return list(self._categories_cache)
 
     def templates_in_category(self, category: str) -> list[tuple[int, dict]]:
         """Adott kategória sablonjai: [(globális_index, template_dict), ...]."""
@@ -134,6 +142,7 @@ class TemplateManager:
             return False
         try:
             cat_dir.mkdir(parents=True, exist_ok=True)
+            self._invalidate_categories_cache()
             return True
         except Exception:
             return False
@@ -155,6 +164,7 @@ class TemplateManager:
         for i, f in enumerate(self._files):
             if f.parent == old_dir:
                 self._files[i] = new_dir / f.name
+        self._invalidate_categories_cache()
         return True
 
     def delete_category(self, name: str) -> bool:
@@ -166,6 +176,7 @@ class TemplateManager:
             return False  # nem üres
         try:
             cat_dir.rmdir()
+            self._invalidate_categories_cache()
             return True
         except Exception:
             return False
@@ -194,6 +205,7 @@ class TemplateManager:
             return
         self._files[idx] = new_path
         self._templates[idx]["_category"] = new_category
+        self._invalidate_categories_cache()
 
     # ------------------------------------------------------------------ CRUD
 
@@ -222,6 +234,7 @@ class TemplateManager:
         data["_category"] = category
         self._files.append(path)
         self._templates.append(data)
+        self._invalidate_categories_cache()
         return len(self._templates) - 1
 
     def update(
@@ -259,6 +272,7 @@ class TemplateManager:
                 pass
             del self._files[i]
             del self._templates[i]
+        self._invalidate_categories_cache()
         self._persist_order()
 
     def move(self, from_idx: int, to_idx: int) -> None:
@@ -323,7 +337,7 @@ class TemplateManager:
             all_json = list(self._user_dir.rglob("*.json"))
 
         # 3. Betöltés alkönyvtárakból
-        entries: list[tuple[Path, dict, str, int, int]] = []
+        entries: list[tuple[Path, dict, str, int, int, dict]] = []
         for idx, f in enumerate(sorted(all_json)):
             try:
                 rel_parts = f.relative_to(self._user_dir).parts
@@ -334,10 +348,10 @@ class TemplateManager:
             category = rel_parts[0]  # alkönyvtár neve = kategória neve
 
             try:
-                data = json.loads(f.read_text(encoding="utf-8"))
-                if not (isinstance(data, dict) and "name" in data):
+                raw_data = json.loads(f.read_text(encoding="utf-8"))
+                if not (isinstance(raw_data, dict) and "name" in raw_data):
                     continue
-                raw_order = data.get("order")
+                raw_order = raw_data.get("order")
                 if isinstance(raw_order, int):
                     order = raw_order
                 elif isinstance(raw_order, str) and raw_order.isdigit():
@@ -345,15 +359,15 @@ class TemplateManager:
                 else:
                     order = 100_000 + idx
                 normalized = {
-                    "name":             data["name"],
-                    "desc":             data.get("desc", ""),
-                    "cmd":              data.get("cmd", ""),
-                    "output_suffix":    data.get("output_suffix", ""),
-                    "output_extension": data.get("output_extension", ""),
+                    "name":             raw_data["name"],
+                    "desc":             raw_data.get("desc", ""),
+                    "cmd":              raw_data.get("cmd", ""),
+                    "output_suffix":    raw_data.get("output_suffix", ""),
+                    "output_extension": raw_data.get("output_extension", ""),
                     "order":            order,
                     "_category":        category,
                 }
-                entries.append((f, normalized, category, order, idx))
+                entries.append((f, normalized, category, order, idx, raw_data))
             except Exception:
                 pass
 
@@ -362,20 +376,26 @@ class TemplateManager:
 
         self._files = []
         self._templates = []
-        for new_order, (f, data, _cat, _order, _idx) in enumerate(entries):
+        for new_order, (f, data, _cat, _order, _idx, raw_data) in enumerate(entries):
             data["order"] = new_order
             to_save = {k: v for k, v in data.items() if not k.startswith("_")}
-            try:
-                f.write_text(json.dumps(to_save, ensure_ascii=False, indent=2), encoding="utf-8")
-            except Exception:
-                pass
+            # Avoid rewriting every template file on each startup when the
+            # normalized content is already identical.
+            if raw_data != to_save:
+                try:
+                    f.write_text(json.dumps(to_save, ensure_ascii=False, indent=2), encoding="utf-8")
+                except Exception:
+                    pass
             self._files.append(f)
             self._templates.append(data)
+        self._invalidate_categories_cache()
 
     def _persist_order(self) -> None:
         """Az aktuális listasorrend alapján frissíti az order mezőket."""
         for idx, f in enumerate(self._files):
             t = self._templates[idx]
+            if t.get("order") == idx:
+                continue
             t["order"] = idx
             to_save = {k: v for k, v in t.items() if not k.startswith("_")}
             try:

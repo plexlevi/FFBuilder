@@ -72,10 +72,26 @@ class QueueFlowMixin:
         self._queue_tree_widget.model().rowsMoved.connect(self._on_queue_rows_moved)
         self._queue_tree_widget.installEventFilter(self)
 
+        self._queue_save_timer = QTimer(self)
+        self._queue_save_timer.setSingleShot(True)
+        self._queue_save_timer.setInterval(150)
+        self._queue_save_timer.timeout.connect(self._flush_queue_state)
+        self._queue_cols_sig = None
+
         self._refresh_queue_view()
         self._refresh_queue_controls()
 
-    def _save_queue_state(self) -> None:
+    def _save_queue_state(self, *, immediate: bool = False) -> None:
+        timer = getattr(self, "_queue_save_timer", None)
+        if not immediate and timer is not None:
+            timer.start()
+            return
+        self._flush_queue_state()
+
+    def _flush_queue_state(self) -> None:
+        timer = getattr(self, "_queue_save_timer", None)
+        if timer is not None and timer.isActive():
+            timer.stop()
         serialized: list[dict] = []
         for item in self._queue_items:
             status = item.status
@@ -216,38 +232,72 @@ class QueueFlowMixin:
         if self._queue_tree_widget is None:
             return
 
-        selected_ids = {
-            item.data(0, Qt.ItemDataRole.UserRole)
-            for item in self._queue_tree_widget.selectedItems()
-        }
-        current_id = None
-        current = self._queue_tree_widget.currentItem()
-        if current is not None:
-            current_id = current.data(0, Qt.ItemDataRole.UserRole)
+        desired_ids = [queue_item.queue_id for queue_item in self._queue_items]
+        existing_ids = [
+            self._queue_tree_widget.topLevelItem(idx).data(
+                0, Qt.ItemDataRole.UserRole
+            )
+            for idx in range(self._queue_tree_widget.topLevelItemCount())
+        ]
 
-        self._queue_tree_widget.clear()
-        for queue_item in self._queue_items:
-            row = QTreeWidgetItem([
-                queue_item.label,
-                queue_item.output_path,
-                trs(queue_item.status),
-            ])
-            row.setData(0, Qt.ItemDataRole.UserRole, queue_item.queue_id)
-            self._queue_tree_widget.addTopLevelItem(row)
+        if existing_ids != desired_ids:
+            selected_ids = {
+                item.data(0, Qt.ItemDataRole.UserRole)
+                for item in self._queue_tree_widget.selectedItems()
+            }
+            current_id = None
+            current = self._queue_tree_widget.currentItem()
+            if current is not None:
+                current_id = current.data(0, Qt.ItemDataRole.UserRole)
 
-        first_selected: QTreeWidgetItem | None = None
-        for idx in range(self._queue_tree_widget.topLevelItemCount()):
-            item = self._queue_tree_widget.topLevelItem(idx)
-            item_id = item.data(0, Qt.ItemDataRole.UserRole)
-            if item_id in selected_ids:
-                item.setSelected(True)
-                if first_selected is None:
-                    first_selected = item
-            if item_id == current_id:
-                self._queue_tree_widget.setCurrentItem(item)
+            self._queue_tree_widget.blockSignals(True)
+            try:
+                self._queue_tree_widget.clear()
+                for queue_item in self._queue_items:
+                    row = QTreeWidgetItem([
+                        queue_item.label,
+                        queue_item.output_path,
+                        trs(queue_item.status),
+                    ])
+                    row.setData(0, Qt.ItemDataRole.UserRole, queue_item.queue_id)
+                    self._queue_tree_widget.addTopLevelItem(row)
 
-        for column in range(self._queue_tree_widget.columnCount()):
-            self._queue_tree_widget.resizeColumnToContents(column)
+                for idx in range(self._queue_tree_widget.topLevelItemCount()):
+                    item = self._queue_tree_widget.topLevelItem(idx)
+                    item_id = item.data(0, Qt.ItemDataRole.UserRole)
+                    if item_id in selected_ids:
+                        item.setSelected(True)
+                    if item_id == current_id:
+                        self._queue_tree_widget.setCurrentItem(item)
+            finally:
+                self._queue_tree_widget.blockSignals(False)
+        else:
+            # Same rows in the same order: update the cells in place instead of
+            # clearing/rebuilding the whole tree on every status change.
+            self._queue_tree_widget.blockSignals(True)
+            try:
+                for idx, queue_item in enumerate(self._queue_items):
+                    row = self._queue_tree_widget.topLevelItem(idx)
+                    values = (
+                        queue_item.label,
+                        queue_item.output_path,
+                        trs(queue_item.status),
+                    )
+                    for col, text in enumerate(values):
+                        if row.text(col) != text:
+                            row.setText(col, text)
+            finally:
+                self._queue_tree_widget.blockSignals(False)
+
+        cols_sig = (
+            tuple(q.label for q in self._queue_items),
+            tuple(q.output_path for q in self._queue_items),
+            tuple(q.status for q in self._queue_items),
+        )
+        if cols_sig != getattr(self, "_queue_cols_sig", None):
+            self._queue_cols_sig = cols_sig
+            for column in range(self._queue_tree_widget.columnCount()):
+                self._queue_tree_widget.resizeColumnToContents(column)
 
         self._refresh_queue_controls()
 

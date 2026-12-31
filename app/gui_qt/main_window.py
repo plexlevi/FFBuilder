@@ -9,7 +9,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QProcess, QTimer, QThreadPool
 from app.gui_qt.ui.ui_main_window import Ui_MainWindow
-from app.shared.i18n import trs, tr
+from app.shared.i18n import trs
 from PySide6.QtWidgets import (
     QApplication,
     QFileDialog,
@@ -76,6 +76,7 @@ class MainWindow(
         self._effective_version: str = effective_version or APP_VERSION
 
         self.files: list[dict] = []
+        self._file_index_by_path: dict[str, int] = {}
         self.current_file_info: dict = {}
         self._template_manager = TemplateManager()
         self._current_template_idx: int | None = None
@@ -141,8 +142,11 @@ class MainWindow(
         self._apply_platform_icons()
         app_widget = QApplication.instance()
         if app_widget is not None:
-            app_widget.styleHints().colorSchemeChanged.connect(self._on_system_theme_changed)
+            app_widget.styleHints().colorSchemeChanged.connect(self._schedule_theme_refresh)
             app_widget.installEventFilter(self)
+            app_widget.aboutToQuit.connect(
+                lambda: self._save_queue_state(immediate=True)
+            )
         self._populate_output_formats()
         self._load_templates()
         self._update_hardware_status()
@@ -155,9 +159,6 @@ class MainWindow(
         self.installEventFilter(self)
         self.setAcceptDrops(True)
 
-        # audio_analysis_dialog-ot előre importáljuk a főszálon, hogy a
-        # _LoudnessWorker háttérszál ne futassa először az importot.
-        QTimer.singleShot(0, self._prewarm_imports)
         QTimer.singleShot(1400, self._maybe_check_for_updates)
 
     def _update_hardware_status(self) -> None:
@@ -200,13 +201,19 @@ class MainWindow(
             QMessageBox.warning(self, trs("FFprobe missing"), trs("ffprobe not found, file metadata cannot be loaded."))
             return
 
-        known_paths = {str(item.get("path", "")) for item in self.files}
-        new_paths = [path for path in paths if path not in known_paths]
+        known_paths = set(self._file_index_by_path)
+        new_paths: list[str] = []
+        for path in paths:
+            if path in known_paths:
+                continue
+            known_paths.add(path)
+            new_paths.append(path)
         if not new_paths:
             return
 
         for path in new_paths:
             info = self._minimal_info(path, loading=True)
+            self._file_index_by_path[path] = len(self.files)
             self.files.append(info)
             self.files_list_widget.addItem(info.get("filename", Path(path).name))
             self._start_metadata_load(path)
@@ -253,7 +260,7 @@ class MainWindow(
     def _on_metadata_load_finished(self, file_path: str, info: dict) -> None:
         self._pending_metadata_paths.discard(file_path)
 
-        idx = next((i for i, item in enumerate(self.files) if str(item.get("path", "")) == file_path), -1)
+        idx = self._file_index_by_path.get(file_path, -1)
         if idx < 0:
             return
 
@@ -347,10 +354,7 @@ class MainWindow(
         if not cached:
             return
         patch = build_file_info_patch(cached[0])
-        idx = next(
-            (i for i, item in enumerate(self.files) if str(item.get("path", "")) == file_path),
-            -1,
-        )
+        idx = self._file_index_by_path.get(file_path, -1)
         if idx < 0:
             return
         updated = dict(self.files[idx])
@@ -400,7 +404,7 @@ class MainWindow(
         self._pending_loudness_paths.discard(file_path)
         self._loudness_progress.pop(file_path, None)
 
-        idx = next((i for i, item in enumerate(self.files) if str(item.get("path", "")) == file_path), -1)
+        idx = self._file_index_by_path.get(file_path, -1)
         if idx >= 0:
             self.files[idx] = enriched_info
             if self.files_list_widget.currentRow() == idx:

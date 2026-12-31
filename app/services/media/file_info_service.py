@@ -80,13 +80,7 @@ def _measure_loudness(
         last_reported = 0.0
 
         if proc.stderr is not None:
-            while True:
-                line = proc.stderr.readline()
-                if not line:
-                    if proc.poll() is not None:
-                        break
-                    continue
-
+            for line in proc.stderr:
                 stderr_parts.append(line)
 
                 if duration <= 0:

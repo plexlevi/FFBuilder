@@ -24,12 +24,6 @@ _ROOT_DIR = Path(__file__).resolve().parents[3]
 
 
 class ShellMixin:
-    def _prewarm_imports(self) -> None:
-        try:
-            import app.gui_qt.dialogs.audio_analysis_dialog  # noqa: F401
-        except Exception:
-            pass
-
     def _maybe_check_for_updates(self) -> None:
         settings = settings_manager.get_settings()
         auto = settings.get("auto_check_updates", True)
@@ -378,11 +372,27 @@ class ShellMixin:
         if not app_icon.isNull():
             self.setWindowIcon(app_icon)
 
+    def _schedule_theme_refresh(self, *_args) -> None:
+        """Coalesce bursts of palette/theme-change events into one refresh."""
+        timer = getattr(self, "_theme_refresh_timer", None)
+        if timer is None:
+            timer = QTimer(self)
+            timer.setSingleShot(True)
+            timer.setInterval(60)
+            timer.timeout.connect(self._on_system_theme_changed)
+            self._theme_refresh_timer = timer
+        timer.start()
+
     def _on_system_theme_changed(self, *_args) -> None:
         app = QApplication.instance()
         if app is not None:
             init_accent(app.palette().color(QPalette.ColorRole.Highlight))
         invalidate_cache()
+        signature = (is_dark_mode(), get_accent())
+        if getattr(self, "_applied_theme_signature", None) == signature:
+            # Repeated theme notifications with the same scheme/accent are no-op.
+            return
+        self._applied_theme_signature = signature
         self._apply_theme_palette()
         self._apply_platform_icons()
         self._apply_accent_styles()
@@ -397,7 +407,7 @@ class ShellMixin:
             QEvent.Type.PaletteChange,
             QEvent.Type.ThemeChange,
         }:
-            QTimer.singleShot(0, self._on_system_theme_changed)
+            self._schedule_theme_refresh()
 
         if watched is self:
             if event_type == QEvent.Resize:
@@ -405,7 +415,7 @@ class ShellMixin:
                     self._layout_save_timer.start(180)
             elif event_type == QEvent.Close:
                 self._save_layout_settings()
-                self._save_queue_state()
+                self._save_queue_state(immediate=True)
             elif event_type == QEvent.DragEnter:
                 if event.mimeData().hasUrls():
                     event.acceptProposedAction()

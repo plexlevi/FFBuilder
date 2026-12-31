@@ -6,7 +6,6 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QFileDialog, QInputDialog, QMenu, QMessageBox
 
 from app.domain.ffmpeg_params import CONTAINER_FORMATS
-from app.gui_qt.dialogs.template_editor_dialog import TemplateEditorDialog
 from app.shared import settings as settings_manager
 from app.shared.i18n import trs
 
@@ -225,6 +224,8 @@ class TemplateCategoryMixin:
         self._apply_template()
 
     def _new_template(self) -> None:
+        from app.gui_qt.dialogs.template_editor_dialog import TemplateEditorDialog
+
         cat = self._current_category() or "Általános"
         dlg = TemplateEditorDialog(parent=self)
         if not dlg.exec():
@@ -358,6 +359,8 @@ class TemplateCategoryMixin:
             return
         global_idx, current = cat_templates[local_row]
         was_active = self._active_preset is current
+        from app.gui_qt.dialogs.template_editor_dialog import TemplateEditorDialog
+
         dlg = TemplateEditorDialog(template=current, parent=self)
         if not dlg.exec():
             return

@@ -97,8 +97,16 @@ class FileMetadataMixin:
                 return True
         return super().eventFilter(obj, event)
 
+    def _rebuild_file_index(self) -> None:
+        self._file_index_by_path = {
+            str(item.get("path", "") or ""): idx
+            for idx, item in enumerate(self.files)
+            if str(item.get("path", "") or "")
+        }
+
     def _on_clear_files(self) -> None:
         self.files.clear()
+        self._file_index_by_path.clear()
         self._manual_analysis_paths.clear()
         self._pending_metadata_paths.clear()
         self._pending_loudness_paths.clear()
@@ -222,9 +230,10 @@ class FileMetadataMixin:
 
         ran_any = False
         for path in paths:
-            info = next(
-                (item for item in self.files if str(item.get("path", "")) == path),
-                {"path": path, "filename": Path(path).name},
+            idx = self._file_index_by_path.get(path, -1)
+            info = (
+                self.files[idx] if 0 <= idx < len(self.files)
+                else {"path": path, "filename": Path(path).name}
             )
             self._start_manual_audio_analysis(path, info)
 
@@ -259,9 +268,8 @@ class FileMetadataMixin:
                     self._graph_save_failed += 1
                 continue
 
-            info = next(
-                (item for item in self.files if str(item.get("path", "")) == path), None
-            )
+            idx = self._file_index_by_path.get(path, -1)
+            info = self.files[idx] if 0 <= idx < len(self.files) else None
             if info is None or not self._ffmpeg_bin or str(info.get("audio", "")) == "no audio":
                 self._graph_save_failed += 1
                 continue
@@ -343,6 +351,7 @@ class FileMetadataMixin:
         for idx in rows:
             self.files_list_widget.takeItem(idx)
         delete_result = delete_files_by_rows(self.files, rows)
+        self._rebuild_file_index()
         remove_paths_from_loudness_state(
             self._pending_loudness_paths,
             self._loudness_progress,
@@ -392,7 +401,7 @@ class FileMetadataMixin:
         if not patch:
             return
 
-        idx = next((i for i, item in enumerate(self.files) if str(item.get("path", "")) == path), -1)
+        idx = self._file_index_by_path.get(path, -1)
         if idx < 0:
             return
 

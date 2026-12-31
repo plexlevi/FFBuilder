@@ -191,7 +191,7 @@ class EasyModeMixin:
 
         self._easy_sync_timer = QTimer(self)
         self._easy_sync_timer.setInterval(250)
-        self._easy_sync_timer.timeout.connect(self._sync_easy_state)
+        self._easy_sync_timer.timeout.connect(self._on_easy_sync_timer)
 
         self._apply_accent_styles()
 
@@ -270,7 +270,6 @@ class EasyModeMixin:
             self._root_stack.setCurrentIndex(1)
             self._ui.statusBarContentWidget.setVisible(False)
             self._sync_easy_state()
-            self._easy_sync_timer.start()
         else:
             self._root_stack.setCurrentIndex(0)
             self._ui.statusBarContentWidget.setVisible(True)
@@ -295,8 +294,7 @@ class EasyModeMixin:
             return
         self._update_easy_gpu_status()
         if getattr(self, "_ui_mode", "normal") == "easy":
-            self._reapply_easy_preset_if_active()
-        self._update_easy_estimate()
+            self._reapply_easy_preset_if_active(full=True)
 
     def _easy_encoding_target(self) -> EasyEncodingTarget:
         profile = getattr(self, "_hardware_profile", None)
@@ -414,7 +412,6 @@ class EasyModeMixin:
         preset = preset_by_id(self.easy_page.current_preset_id())
         self._recompute_derived_bitrate_if_needed(preset)
         self._reapply_easy_preset_if_active()
-        self._update_easy_estimate()
 
     def _on_easy_quality_changed(self, value: int) -> None:
         preset = preset_by_id(self.easy_page.current_preset_id())
@@ -428,7 +425,6 @@ class EasyModeMixin:
             self.easy_page.set_bitrate_kbps(kbps)
             self._easy_bitrate_derived = True
         self._reapply_easy_preset_if_active()
-        self._update_easy_estimate()
         self._easy_quality_save_timer.start()
 
     def _save_easy_quality(self) -> None:
@@ -444,7 +440,6 @@ class EasyModeMixin:
         preset = preset_by_id(self.easy_page.current_preset_id())
         self._recompute_derived_bitrate_if_needed(preset)
         self._reapply_easy_preset_if_active()
-        self._update_easy_estimate()
 
     def _on_easy_video_codec_changed(self, codec_id: str) -> None:
         current = preset_by_id(self.easy_page.current_preset_id())
@@ -469,7 +464,6 @@ class EasyModeMixin:
             self.easy_page.set_quality(quality)
             settings_manager.save_settings({"easy_quality": quality})
         self._reapply_easy_preset_if_active()
-        self._update_easy_estimate()
 
     def _on_easy_speed_changed(self, data: str) -> None:
         settings_manager.save_settings({"easy_speed": data})
@@ -511,12 +505,10 @@ class EasyModeMixin:
             }
         )
         self._reapply_easy_preset_if_active()
-        self._update_easy_estimate()
 
     def _on_easy_full_length_changed(self, checked: bool) -> None:
         settings_manager.save_settings({"easy_full_length": bool(checked)})
         self._reapply_easy_preset_if_active()
-        self._update_easy_estimate()
 
     def _on_easy_faststart_changed(self, checked: bool) -> None:
         settings_manager.save_settings({"easy_faststart": bool(checked)})
@@ -533,11 +525,41 @@ class EasyModeMixin:
 
     # ------------------------------------------------------------------ preset handling
 
-    def _reapply_easy_preset_if_active(self) -> None:
+    def _reapply_easy_preset_if_active(self, *, full: bool = False) -> None:
         active = self._active_preset or {}
         preset_id = str(active.get("_easy_preset_id", "") or "")
-        if preset_id and getattr(self, "_ui_mode", "normal") == "easy":
-            self._easy_apply_preset(preset_by_id(preset_id))
+        if not preset_id or getattr(self, "_ui_mode", "normal") != "easy":
+            return
+        preset = preset_by_id(preset_id)
+        if full:
+            self._easy_apply_preset(preset)
+        else:
+            self._refresh_easy_command_from_options(preset)
+
+    def _refresh_easy_command_from_options(self, preset) -> None:
+        """Fast path for option changes: rebuild only command/template/estimate.
+
+        The combo contents, output path, format, tile selection and section
+        visibility cannot change when an Easy option (resolution, quality,
+        audio settings, trim, ...) changes, so avoid the full preset rebuild.
+        """
+        target = self._easy_encoding_target()
+        options = self._easy_options()
+        command = build_preset_command(
+            preset,
+            target,
+            options=options,
+            prefer_gpu=True,
+            reference_height=self._easy_reference_height(),
+            reference_fps=self._easy_reference_fps(),
+        )
+        self._active_preset = preset_to_template(preset, trs(preset.label), command)
+        self._command_manual = False
+        self._refresh_command()
+        self._update_command_mode_visual()
+        self._update_easy_option_states(preset, options)
+        self._update_easy_estimate()
+        _log.debug("[Easy] option update preset=%s command=%s", preset.id, command)
 
     def _easy_options(self) -> EasyEncodeOptions:
         page = self.easy_page
@@ -1037,7 +1059,10 @@ class EasyModeMixin:
             meta["duration"] = self._clean_meta(info.get("duration", ""))
         return meta
 
-    def _sync_easy_state(self) -> None:
+    def _on_easy_sync_timer(self) -> None:
+        self._sync_easy_state(refresh_estimate=False)
+
+    def _sync_easy_state(self, *, refresh_estimate: bool = True) -> None:
         if not hasattr(self, "easy_page"):
             return
 
@@ -1045,6 +1070,15 @@ class EasyModeMixin:
             is_process_running(self._process)
             or self._queue_active_item is not None
         )
+        # Only poll while a conversion/queue is actually running; idle Easy
+        # mode does not need a 250 ms timer eating CPU.
+        timer = getattr(self, "_easy_sync_timer", None)
+        if timer is not None:
+            should_run = running and getattr(self, "_ui_mode", "normal") == "easy"
+            if should_run and not timer.isActive():
+                timer.start()
+            elif not should_run and timer.isActive():
+                timer.stop()
 
         rows = self._easy_file_rows()
         current_row = self.files_list_widget.currentRow()
@@ -1111,8 +1145,9 @@ class EasyModeMixin:
                     status_text = trs("Choose a format and press Convert.")
 
         self.easy_page.set_progress(percent, status_text)
-        self._update_easy_estimate()
-        self._update_easy_gpu_status()
+        if refresh_estimate:
+            self._update_easy_estimate()
+            self._update_easy_gpu_status()
 
         self._easy_last_output_dir = ""
         if done_outputs:
