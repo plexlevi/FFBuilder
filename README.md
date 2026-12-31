@@ -1,6 +1,7 @@
 # FFBuilder — User Manual
 
-FFBuilder is a desktop **FFmpeg GUI** for Windows and macOS with a built-in **FFmpeg queue** for converting **multiple files** at once. It has two modes: a simple converter (**Easy**) and a full editor with presets, command preview and queue (**Normal**).
+FFBuilder is a desktop **FFmpeg GUI** for Windows and macOS with a built-in **FFmpeg queue** for converting **multiple files** at once.
+It has two modes: a simple converter (**Easy**) and a full editor with presets, command preview and queue (**Normal**).
 
 ## Contents
 
@@ -29,18 +30,12 @@ FFBuilder is a desktop **FFmpeg GUI** for Windows and macOS with a built-in **FF
   </a>
 </p>
 
-FFBuilder is distributed on the [GitHub Releases](https://github.com/plexlevi/FFBuilder/releases/latest) page. FFmpeg does not have to be installed manually: on first start FFBuilder detects that it is missing and installs it automatically.
-
 ### Windows
 
 1. Download **`FFBuilder-<version>-windows-setup.exe`** from the latest release.
-2. Run the installer. If SmartScreen warns (*Windows protected your PC*), click **More info → Run anyway** (the installer is not code-signed yet).
-3. Follow the wizard (default folder: `C:\Program Files\FFBuilder`), optionally enable the desktop icon, click **Install**, then **Finish**.
-4. On first launch, if FFmpeg is missing, the **FFmpeg installer** opens and starts automatically — no Start button needed.
-   - It tries `winget install Gyan.FFmpeg` first (then Chocolatey / Scoop), or downloads `ffmpeg.exe` / `ffprobe.exe` to `C:\Users\<user>\Documents\FFBuilder\binaries\windows\`.
-   - When it finishes, click **OK** in the success message; the installer window closes automatically.
-5. **Updates:** in the update dialog click **Download**. FFBuilder downloads the new setup EXE with a progress bar, starts it and closes itself so the installer can replace the old version.
-6. **Uninstall:** *Settings → Apps → Installed apps* → FFBuilder → Uninstall (or Start menu → *Uninstall FFBuilder*).
+2. Run the installer. If SmartScreen warns (*Windows protected your PC*), click **More info → Run anyway** (the installer is not code-signed).
+3. On first launch, if FFmpeg is missing, the **FFmpeg installer** opens and starts automatically
+4. **Uninstall:** *Settings → Apps → Installed apps* → FFBuilder → Uninstall (or Start menu → *Uninstall FFBuilder*).
 
 > Windows 11 on ARM is supported: the x64 build runs with Windows x64 emulation and the installer accepts both x64 and ARM64 Windows 11.
 
@@ -53,21 +48,7 @@ FFBuilder is distributed on the [GitHub Releases](https://github.com/plexlevi/FF
      ```bash
      xattr -dr com.apple.quarantine /Applications/FFBuilder.app
      ```
-4. On first launch, if FFmpeg is missing, the **FFmpeg installer** starts automatically.
-   - It tries Homebrew (`brew install ffmpeg`) if available, otherwise downloads FFmpeg/FFprobe into `~/Documents/FFBuilder/binaries/macos/`.
-   - Click **OK** on the success message and the installer window closes automatically.
-5. **Updates:** click **Download** in the update dialog — FFBuilder downloads the DMG, installs the new app to `/Applications` and relaunches automatically.
-
-### Run from source
-
-Requires Python 3.10+, PySide6 (see `requirements.txt`) and FFmpeg/FFprobe (can also be installed by the app).
-
-```bash
-python -m venv .venv
-source .venv/bin/activate           # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-python main.py                      # or: python main.py --easy
-```
+1. **Updates:** click **Download** in the update dialog — FFBuilder downloads the DMG, installs the new app to `/Applications` and relaunches automatically.
 
 ## Easy mode
 
