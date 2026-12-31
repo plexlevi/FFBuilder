@@ -10,10 +10,8 @@ from typing import Any, Callable
 from PySide6.QtCore import QProcess, QTimer
 from PySide6.QtWidgets import (
     QDialog,
-    QDialogButtonBox,
     QLabel,
     QMessageBox,
-    QPlainTextEdit,
     QProgressBar,
     QPushButton,
     QVBoxLayout,
@@ -124,31 +122,6 @@ def resolve_process_launch(command: str, ffmpeg_bin: str | None) -> dict[str, An
         "program": program,
         "arguments": args[1:],
     }
-
-
-def confirm_run_command(parent: QWidget, command: str) -> bool:
-    dlg = QDialog(parent)
-    dlg.setWindowTitle(trs("Run confirmation"))
-    dlg.resize(720, 380)
-
-    layout = QVBoxLayout(dlg)
-    layout.addWidget(QLabel(trs("Are you sure you want to run this command?")))
-
-    preview = QPlainTextEdit()
-    preview.setReadOnly(True)
-    preview.setPlainText(command)
-    layout.addWidget(preview)
-
-    buttons = QDialogButtonBox()
-    no_btn = buttons.addButton(trs("No"), QDialogButtonBox.RejectRole)
-    yes_btn = buttons.addButton(trs("Yes"), QDialogButtonBox.AcceptRole)
-    no_btn.clicked.connect(dlg.reject)
-    yes_btn.clicked.connect(dlg.accept)
-    layout.addWidget(buttons)
-
-    yes_btn.setDefault(True)
-    preview.setFocus()
-    return dlg.exec() == QDialog.Accepted
 
 
 def ask_ebu_conflict(parent: QWidget, pending_count: int) -> str:

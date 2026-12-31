@@ -37,11 +37,7 @@ from app.gui_qt.dialogs._modal_backdrop import exec_with_backdrop
 
 from app.domain.ffmpeg_params import PARAM_SECTIONS, refresh_param_descriptions
 from app.domain import cmd_macros
-from app.domain.default_command import (
-    _PRE_INPUT_KEYS,
-    _default_param_args,
-    build_default_visual_command,
-)
+from app.domain.default_command import _PRE_INPUT_KEYS
 from app.shared.utils.theme import get_accent, is_dark_mode
 from app.shared.i18n import get_language, trs
 

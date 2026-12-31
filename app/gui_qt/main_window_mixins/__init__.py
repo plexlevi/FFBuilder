@@ -10,12 +10,12 @@ from .templates import TemplateCategoryMixin
 from .ui_wiring import UiWiringMixin
 
 __all__ = [
-	"EasyModeMixin",
-	"FileMetadataMixin",
-	"LogTabMixin",
-	"QueueFlowMixin",
-	"RunFlowMixin",
-	"ShellMixin",
-	"TemplateCategoryMixin",
-	"UiWiringMixin",
+    "EasyModeMixin",
+    "FileMetadataMixin",
+    "LogTabMixin",
+    "QueueFlowMixin",
+    "RunFlowMixin",
+    "ShellMixin",
+    "TemplateCategoryMixin",
+    "UiWiringMixin",
 ]

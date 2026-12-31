@@ -1,0 +1,16 @@
+[tool.ruff]
+target-version = "py310"
+line-length = 120
+extend-exclude = [
+    ".github/skills",
+    "build",
+    "dist",
+]
+
+[tool.ruff.lint]
+# Conservative rule set to keep CI/lint noise low; expand gradually later.
+select = ["E4", "E7", "E9", "F"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]

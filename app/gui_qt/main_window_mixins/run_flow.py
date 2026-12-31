@@ -24,7 +24,6 @@ from app.gui_qt.main_window_parts import (
     append_capped_text,
     ask_ebu_conflict,
     compute_output_path_with_suffix,
-    confirm_run_command,
     expand_template_command,
     extract_command_input_path,
     extract_command_output_path,

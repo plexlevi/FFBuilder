@@ -28,7 +28,7 @@ def main() -> int:
         return 1
 
     try:
-        from PySide6.QtCore import QSize, Qt
+        from PySide6.QtCore import QSize
         from PySide6.QtGui import QColor, QImage, QPainter
         from PySide6.QtSvg import QSvgRenderer
     except Exception as exc:  # pragma: no cover

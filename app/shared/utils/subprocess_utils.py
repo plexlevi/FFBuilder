@@ -1,7 +1,6 @@
 """Cross-platform subprocess helpers for FFBuilder."""
 
 import os
-import platform
 import subprocess
 
 _CREATE_NO_WINDOW = 0x08000000  # Windows process creation flag
