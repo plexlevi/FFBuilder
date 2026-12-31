@@ -17,15 +17,15 @@ FFBuilder is a desktop **FFmpeg GUI** for Windows and macOS with a built-in **FF
 
 <p align="center">
   <a href="https://github.com/plexlevi/FFBuilder/releases/download/v1.8.1-beta/FFBuilder-1.8.1-beta-windows-setup.exe">
-    <img src="https://img.shields.io/badge/Download-Windows-0078D4?style=for-the-badge&logo=data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0iI2ZmZiIgZD0iTTAgMy40NDlMOS43NSAyLjF2OS40NTFIMG0xMC45NDktOS42MDJMMjQgMHYxMS40SDEwLjk0OU0wIDEyLjZoOS43NXY5LjQ1MUwwIDIwLjY5OU0xMC45NDkgMTIuNkgyNFYyNGwtMTIuOS0xLjgwMSIvPjwvc3ZnPg==&logoColor=white" width="220" height="28" alt="Download for Windows">
+    <img src="docs/badges/download-windows.svg" alt="Download for Windows">
   </a>
   <br><br>
   <a href="https://github.com/plexlevi/FFBuilder/releases/download/v1.8.1-beta/FFBuilder-1.8.1-beta-macos.dmg">
-    <img src="https://img.shields.io/badge/Download-macOS-000000?style=for-the-badge&logo=apple&logoColor=white" width="220" height="28" alt="Download for macOS (Apple Silicon)">
+    <img src="docs/badges/download-macos.svg" alt="Download for macOS (Apple Silicon)">
   </a>
   <br><br>
   <a href="https://github.com/plexlevi/FFBuilder/releases">
-    <img src="https://img.shields.io/badge/All_Releases-6e7681?style=for-the-badge&logo=github&logoColor=white" width="220" height="28" alt="All releases">
+    <img src="docs/badges/all-releases.svg" alt="All releases">
   </a>
 </p>
 
