@@ -64,6 +64,19 @@ _DEFAULTS: dict = {
     "easy_faststart": True
 }
 
+# In-memory cache: get_settings() is called very frequently (including from
+# trs() for every translated label), so avoid re-reading/parsing the JSON file
+# on each call. save_settings() updates the cache immediately and only writes
+# when something actually changed.
+_SETTINGS_CACHE: dict | None = None
+
+
+def invalidate_settings_cache() -> None:
+    """Drop the in-memory settings cache (e.g. after external file changes)."""
+    global _SETTINGS_CACHE
+    _SETTINGS_CACHE = None
+
+
 def _ensure_settings_file() -> None:
     """Create the Documents settings file from defaults if it does not exist yet."""
     if _SETTINGS_PATH.exists():
@@ -75,8 +88,7 @@ def _ensure_settings_file() -> None:
     )
 
 
-def get_settings() -> dict:
-    """Betölti a beállításokat; hiányzó kulcsokhoz visszaadja az alapértéket."""
+def _load_settings_file() -> dict:
     try:
         if _SETTINGS_PATH.exists():
             data = json.loads(_SETTINGS_PATH.read_text(encoding="utf-8"))
@@ -89,15 +101,29 @@ def get_settings() -> dict:
     return dict(_DEFAULTS)
 
 
+def get_settings() -> dict:
+    """Betölti a beállításokat; hiányzó kulcsokhoz visszaadja az alapértéket."""
+    global _SETTINGS_CACHE
+    if _SETTINGS_CACHE is None:
+        _SETTINGS_CACHE = _load_settings_file()
+    return dict(_SETTINGS_CACHE)
+
+
 def save_settings(data: dict) -> None:
     """Elmenti a beállításokat JSON fájlba (merge az aktuális értékekkel)."""
+    global _SETTINGS_CACHE
     current = get_settings()
     merged = {**current, **data}
+    if _SETTINGS_CACHE == merged:
+        return
+    _SETTINGS_CACHE = merged
     _SETTINGS_PATH.parent.mkdir(parents=True, exist_ok=True)
-    _SETTINGS_PATH.write_text(
+    tmp_path = _SETTINGS_PATH.with_name(_SETTINGS_PATH.name + ".tmp")
+    tmp_path.write_text(
         json.dumps(merged, ensure_ascii=False, indent=2),
         encoding="utf-8",
     )
+    tmp_path.replace(_SETTINGS_PATH)
 
 
 def get_output_suffix(template_suffix: str = "") -> str | None:

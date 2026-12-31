@@ -14,6 +14,7 @@ from app.shared import settings as settings_manager
 _LOCALES_DIR = Path(__file__).resolve().parents[2] / "assets" / "locales"
 _FALLBACK_LANG = "en"
 _CATALOG_CACHE: dict[str, dict[str, str]] = {}
+_CURRENT_LANGUAGE: str | None = None
 _EVENT_FILTER: QObject | None = None
 _QMESSAGEBOX_PATCHED = False
 _QMESSAGEBOX_ORIGINALS: dict[str, object] = {}
@@ -33,6 +34,10 @@ def normalize_language(lang: str | None) -> str:
 
 
 def get_language() -> str:
+    global _CURRENT_LANGUAGE
+    if _CURRENT_LANGUAGE is not None:
+        return _CURRENT_LANGUAGE
+
     settings = settings_manager.get_settings()
     user_set = bool(settings.get("language_user_set", False))
     lang = normalize_language(settings.get("language", _FALLBACK_LANG))
@@ -44,16 +49,20 @@ def get_language() -> str:
         settings_manager.save_settings({"language": _FALLBACK_LANG})
         lang = _FALLBACK_LANG
 
-    return lang or _FALLBACK_LANG
+    _CURRENT_LANGUAGE = lang or _FALLBACK_LANG
+    return _CURRENT_LANGUAGE
 
 
 def set_language(lang: str) -> None:
+    global _CURRENT_LANGUAGE
+    normalized = normalize_language(lang)
     settings_manager.save_settings(
         {
-            "language": normalize_language(lang),
+            "language": normalized,
             "language_user_set": True,
         }
     )
+    _CURRENT_LANGUAGE = normalized
 
 
 def _is_language_catalog(stem: str) -> bool:
@@ -209,19 +218,30 @@ def _translate_widget_props(widget: QWidget, *, lang: str) -> None:
 
 
 def localize_widget_tree(widget: QWidget, *, lang: str | None = None) -> None:
-    """Apply source-text localization to a widget and all its descendants (flat iteration)."""
+    """Apply source-text localization to a widget and all its descendants (flat iteration).
+
+    Each widget remembers the language it was last localized for. Show events
+    fire for every child widget when a window appears; skipping widgets that
+    are already localized for the current language avoids the previous
+    quadratic re-localization of the whole UI on startup/opening dialogs.
+    """
     if widget is None:
         return
     chosen_lang = normalize_language(lang) if lang else get_language()
-    _translate_widget_props(widget, lang=chosen_lang)
-    for child in widget.findChildren(QWidget):
-        _translate_widget_props(child, lang=chosen_lang)
+    widgets = [widget, *widget.findChildren(QWidget)]
+    for w in widgets:
+        if w.property("_i18n_localized_lang") == chosen_lang:
+            continue
+        _translate_widget_props(w, lang=chosen_lang)
+        w.setProperty("_i18n_localized_lang", chosen_lang)
 
 
 class _I18nEventFilter(QObject):
     def eventFilter(self, watched, event):  # type: ignore[override]
         if isinstance(watched, QWidget) and event.type() == QEvent.Type.Show:
-            localize_widget_tree(watched)
+            chosen_lang = get_language()
+            if watched.property("_i18n_localized_lang") != chosen_lang:
+                localize_widget_tree(watched, lang=chosen_lang)
         return False
 
 

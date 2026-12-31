@@ -19,10 +19,12 @@ Támogatott tokenek:
 from __future__ import annotations
 
 import json
+import os
 import platform as _platform
 import re
 import shlex
 import subprocess
+from collections import OrderedDict
 from pathlib import Path
 
 
@@ -142,18 +144,40 @@ _CHANNEL_COUNT_TO_LAYOUT: dict[int, str] = {
 }
 
 
-def get_audio_channels(input_path: str, ffprobe_bin: str) -> list[tuple[int, int, str, str]]:
-    """Visszaadja a bemeneti fájl hangsávjait: (audio_idx, csatornaszám, channel_layout, codec_name)."""
+_STREAM_CACHE: "OrderedDict[tuple[str, int, int], list[dict]]" = OrderedDict()
+_STREAM_CACHE_LIMIT = 64
+
+
+def _probe_streams(input_path: str, ffprobe_bin: str) -> list[dict]:
+    """Cached ffprobe stream list for *input_path* (keyed by path, mtime, size).
+
+    Template macro expansion runs on every command-preview refresh (including
+    each keystroke in the output path field), so spawning ffprobe each time is
+    unnecessarily expensive.
+    """
     if not input_path or not ffprobe_bin:
         return []
+    cache_key: tuple[str, int, int] | None = None
+    try:
+        st = os.stat(input_path)
+        cache_key = (input_path, int(st.st_mtime_ns), int(st.st_size))
+        cached = _STREAM_CACHE.get(cache_key)
+        if cached is not None:
+            _STREAM_CACHE.move_to_end(cache_key)
+            return cached
+    except OSError:
+        pass
+
     try:
         result = subprocess.run(
             [
                 ffprobe_bin,
                 "-v", "error",
-                "-select_streams", "a",
-                "-show_entries", "stream=index,channels,channel_layout,codec_name",
-                "-of", "json",
+                "-print_format", "json",
+                "-show_entries",
+                "stream=index,codec_type,codec_name,channels,channel_layout,"
+                "sample_rate,sample_fmt,bits_per_sample,bits_per_raw_sample,bit_rate:"
+                "stream_tags=language,title",
                 input_path,
             ],
             capture_output=True,
@@ -164,10 +188,31 @@ def get_audio_channels(input_path: str, ffprobe_bin: str) -> list[tuple[int, int
         if result.returncode != 0:
             return []
         payload = json.loads(result.stdout or "{}")
+        streams = [
+            s for s in payload.get("streams", []) if isinstance(s, dict)
+        ]
+    except Exception:
+        return []
+
+    if cache_key is not None:
+        _STREAM_CACHE[cache_key] = streams
+        _STREAM_CACHE.move_to_end(cache_key)
+        while len(_STREAM_CACHE) > _STREAM_CACHE_LIMIT:
+            _STREAM_CACHE.popitem(last=False)
+    return streams
+
+
+def get_audio_channels(input_path: str, ffprobe_bin: str) -> list[tuple[int, int, str, str]]:
+    """Visszaadja a bemeneti fájl hangsávjait: (audio_idx, csatornaszám, channel_layout, codec_name)."""
+    try:
         streams: list[tuple[int, int, str, str]] = []
         # audio_idx = audio-relatív sorrend (0, 1, 2, …) — ez kell a filter_complex [0:a:N]-hez,
         # NEM a globális stream index, amit ffprobe az "index" mezőben ad vissza.
-        for audio_idx, stream in enumerate(payload.get("streams", [])):
+        audio_streams = [
+            s for s in _probe_streams(input_path, ffprobe_bin)
+            if str(s.get("codec_type", "")) == "audio"
+        ]
+        for audio_idx, stream in enumerate(audio_streams):
             num_channels = int(stream.get("channels", 1) or 1)
             layout = str(stream.get("channel_layout", "") or "").strip()
             if not layout:
@@ -394,22 +439,12 @@ def _compat_label(lang: str, title: str, suffix: str) -> str:
 def _get_compat_streams(input_path: str, ffprobe_bin: str) -> list[dict]:
     """ffprobe által lekérdezi az összes hangsáv részleteit a compat_audio tokenhez."""
     try:
-        result = subprocess.run(
-            [
-                ffprobe_bin, "-v", "error",
-                "-select_streams", "a",
-                "-show_entries",
-                "stream=codec_name,channels,channel_layout:stream_tags=language,title",
-                "-of", "json",
-                input_path,
-            ],
-            capture_output=True, text=True, check=False, timeout=20,
-        )
-        if result.returncode != 0:
-            return []
-        payload = json.loads(result.stdout or "{}")
         streams: list[dict] = []
-        for audio_idx, s in enumerate(payload.get("streams", [])):
+        audio_streams = [
+            s for s in _probe_streams(input_path, ffprobe_bin)
+            if str(s.get("codec_type", "")) == "audio"
+        ]
+        for audio_idx, s in enumerate(audio_streams):
             tags = s.get("tags", {}) or {}
             lang = str(tags.get("language", "") or "").strip()
             title = str(tags.get("title", "") or "").strip()
@@ -524,20 +559,10 @@ def expand_compat_subs(cmd: str, input_path: str, ffprobe_bin: str) -> str:
         if not input_path:
             return match.group(0)
         try:
-            result = subprocess.run(
-                [
-                    ffprobe_bin, "-v", "error",
-                    "-select_streams", "s",
-                    "-show_entries", "stream=index:stream_tags=language,title",
-                    "-of", "json",
-                    input_path,
-                ],
-                capture_output=True, text=True, check=False, timeout=20,
-            )
-            if result.returncode != 0:
-                return ""
-            payload = json.loads(result.stdout or "{}")
-            subs = payload.get("streams", [])
+            subs = [
+                s for s in _probe_streams(input_path, ffprobe_bin)
+                if str(s.get("codec_type", "")) == "subtitle"
+            ]
         except Exception:
             return ""
 

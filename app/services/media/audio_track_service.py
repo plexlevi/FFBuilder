@@ -5,7 +5,9 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
+from collections import OrderedDict
 from dataclasses import dataclass
 
 
@@ -59,10 +61,25 @@ def _safe_float(value, fallback: float = 0.0) -> float:
         return fallback
 
 
+_PROBE_CACHE: "OrderedDict[tuple[str, int, int], MediaProbeResult]" = OrderedDict()
+_PROBE_CACHE_LIMIT = 64
+
+
 def probe_media(path: str, ffprobe_bin: str = "") -> MediaProbeResult:
     """Return duration and all audio streams of *path* (empty result on error)."""
     if not path:
         return MediaProbeResult(duration=0.0, audio_tracks=())
+
+    cache_key: tuple[str, int, int] | None = None
+    try:
+        st = os.stat(path)
+        cache_key = (path, int(st.st_mtime_ns), int(st.st_size))
+        cached = _PROBE_CACHE.get(cache_key)
+        if cached is not None:
+            _PROBE_CACHE.move_to_end(cache_key)
+            return cached
+    except OSError:
+        pass
 
     try:
         result = subprocess.run(
@@ -118,4 +135,10 @@ def probe_media(path: str, ffprobe_bin: str = "") -> MediaProbeResult:
         )
         audio_index += 1
 
-    return MediaProbeResult(duration=duration, audio_tracks=tuple(tracks), has_video=has_video)
+    probe_result = MediaProbeResult(duration=duration, audio_tracks=tuple(tracks), has_video=has_video)
+    if cache_key is not None:
+        _PROBE_CACHE[cache_key] = probe_result
+        _PROBE_CACHE.move_to_end(cache_key)
+        while len(_PROBE_CACHE) > _PROBE_CACHE_LIMIT:
+            _PROBE_CACHE.popitem(last=False)
+    return probe_result

@@ -8,6 +8,7 @@ import os
 import json
 import re
 import subprocess
+from collections import OrderedDict
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -37,8 +38,9 @@ from app.shared.i18n import trs
 # Ha a dialógus egyszer már elvégezte az elemzést, a következő nyitáskor
 # azonnal megjelenítjük az eredményt, és a főablak LoudnessWorker-je is
 # kihagyja az újabb ffmpeg futtatást.
-_RESULT_CACHE: dict[tuple[str, int], "LoudnessAnalysisResult"] = {}
-_ALL_RESULTS_CACHE: dict[tuple[str, int], "list[LoudnessAnalysisResult]"] = {}
+_CACHE_LIMIT = 32
+_RESULT_CACHE: "OrderedDict[tuple[str, int], LoudnessAnalysisResult]" = OrderedDict()
+_ALL_RESULTS_CACHE: "OrderedDict[tuple[str, int], list[LoudnessAnalysisResult]]" = OrderedDict()
 # Fájlok amelyekre jelenleg fut a háttér-elemzés (_LoudnessWorker)
 _PENDING_PATHS: set[str] = set()
 
@@ -53,12 +55,35 @@ def _cache_key(file_path: str) -> tuple[str, int]:
 
 def get_cached_result(file_path: str) -> "LoudnessAnalysisResult | None":
     """Visszaadja a file korábban mentett teljes elemzési eredményét, ha létezik."""
-    return _RESULT_CACHE.get(_cache_key(file_path))
+    key = _cache_key(file_path)
+    value = _RESULT_CACHE.get(key)
+    if value is not None:
+        _RESULT_CACHE.move_to_end(key)
+    return value
 
 
 def get_all_cached_results(file_path: str) -> "list[LoudnessAnalysisResult] | None":
     """Visszaadja az összes sáv elemzési eredményét, ha létezik."""
-    return _ALL_RESULTS_CACHE.get(_cache_key(file_path))
+    key = _cache_key(file_path)
+    value = _ALL_RESULTS_CACHE.get(key)
+    if value is not None:
+        _ALL_RESULTS_CACHE.move_to_end(key)
+    return value
+
+
+def store_cached_results(file_path: str, results: "list[LoudnessAnalysisResult]") -> None:
+    """Cache an analysis result with a bounded LRU so long sessions do not leak memory."""
+    if not results:
+        return
+    key = _cache_key(file_path)
+    _RESULT_CACHE[key] = results[0]
+    _ALL_RESULTS_CACHE[key] = list(results)
+    _RESULT_CACHE.move_to_end(key)
+    _ALL_RESULTS_CACHE.move_to_end(key)
+    while len(_RESULT_CACHE) > _CACHE_LIMIT:
+        _RESULT_CACHE.popitem(last=False)
+    while len(_ALL_RESULTS_CACHE) > _CACHE_LIMIT:
+        _ALL_RESULTS_CACHE.popitem(last=False)
 
 
 def build_file_info_patch(result: "LoudnessAnalysisResult") -> dict[str, str]:
@@ -104,11 +129,21 @@ class _AudioAnalysisSignals(QObject):
 
 
 class _AudioAnalysisWorker(QRunnable):
-    def __init__(self, file_path: str, ffmpeg_bin: str, ffprobe_bin: str) -> None:
+    def __init__(
+        self,
+        file_path: str,
+        ffmpeg_bin: str,
+        ffprobe_bin: str,
+        *,
+        prefetched_streams: list[dict] | None = None,
+        prefetched_duration: float = 0.0,
+    ) -> None:
         super().__init__()
         self.file_path = file_path
         self.ffmpeg_bin = ffmpeg_bin
         self.ffprobe_bin = ffprobe_bin
+        self._prefetched_streams = list(prefetched_streams) if prefetched_streams else None
+        self._prefetched_duration = float(prefetched_duration or 0.0)
         self.signals = _AudioAnalysisSignals()
 
     def run(self) -> None:
@@ -120,24 +155,28 @@ class _AudioAnalysisWorker(QRunnable):
         self.signals.finished.emit(result)
 
     def _analyze(self) -> list[LoudnessAnalysisResult]:
-        probe_cmd = [
-            self.ffprobe_bin,
-            "-v", "quiet",
-            "-print_format", "json",
-            "-show_format", "-show_streams",
-            "-select_streams", "a",
-            self.file_path,
-        ]
-        probe = subprocess.run(probe_cmd, capture_output=True, text=True, check=True, timeout=30)
-        payload = json.loads(probe.stdout or "{}")
-        streams = payload.get("streams", [])
+        if self._prefetched_streams:
+            streams = self._prefetched_streams
+            duration_seconds = max(0.0, self._prefetched_duration)
+        else:
+            probe_cmd = [
+                self.ffprobe_bin,
+                "-v", "quiet",
+                "-print_format", "json",
+                "-show_format", "-show_streams",
+                "-select_streams", "a",
+                self.file_path,
+            ]
+            probe = subprocess.run(probe_cmd, capture_output=True, text=True, check=True, timeout=30)
+            payload = json.loads(probe.stdout or "{}")
+            streams = payload.get("streams", [])
+            duration_seconds = 0.0
+            try:
+                duration_seconds = float((payload.get("format") or {}).get("duration") or 0.0)
+            except Exception:
+                pass
         if not streams:
             raise RuntimeError("The file does not contain an audio stream.")
-        duration_seconds = 0.0
-        try:
-            duration_seconds = float((payload.get("format") or {}).get("duration") or 0.0)
-        except Exception:
-            pass
         total = len(streams)
         results: list[LoudnessAnalysisResult] = []
         for idx, audio_stream in enumerate(streams):
@@ -562,12 +601,23 @@ class LoudnessGraphWidget(QWidget):
 
 
 class AudioAnalysisDialog(QDialog):
-    def __init__(self, file_path: str, ffmpeg_bin: str, ffprobe_bin: str, parent=None):
+    def __init__(
+        self,
+        file_path: str,
+        ffmpeg_bin: str,
+        ffprobe_bin: str,
+        parent=None,
+        *,
+        prefetched_streams: list[dict] | None = None,
+        prefetched_duration: float = 0.0,
+    ):
         super().__init__(parent)
         self.ready = False
         self._file_path = file_path
         self._ffmpeg_bin = ffmpeg_bin
         self._ffprobe_bin = ffprobe_bin
+        self._prefetched_streams = list(prefetched_streams) if prefetched_streams else None
+        self._prefetched_duration = float(prefetched_duration or 0.0)
         self._thread_pool = QThreadPool.globalInstance()
         self._results: list[LoudnessAnalysisResult] = []
         self._current_track_idx: int = 0
@@ -641,7 +691,13 @@ class AudioAnalysisDialog(QDialog):
             self._start_analysis()
 
     def _start_analysis(self) -> None:
-        worker = _AudioAnalysisWorker(self._file_path, self._ffmpeg_bin, self._ffprobe_bin)
+        worker = _AudioAnalysisWorker(
+            self._file_path,
+            self._ffmpeg_bin,
+            self._ffprobe_bin,
+            prefetched_streams=self._prefetched_streams,
+            prefetched_duration=self._prefetched_duration,
+        )
         worker.signals.progress.connect(self._on_progress)
         worker.signals.finished.connect(self._on_finished)
         worker.signals.failed.connect(self._on_failed)
@@ -654,9 +710,7 @@ class AudioAnalysisDialog(QDialog):
     def _on_finished(self, results: list[LoudnessAnalysisResult]) -> None:
         if not results:
             return
-        key = _cache_key(self._file_path)
-        _RESULT_CACHE[key] = results[0]
-        _ALL_RESULTS_CACHE[key] = results
+        store_cached_results(self._file_path, results)
         self._results = results
         self._current_track_idx = 0
         self.status_label.setVisible(False)

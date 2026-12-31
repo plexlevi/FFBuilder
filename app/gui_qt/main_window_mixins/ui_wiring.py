@@ -356,6 +356,7 @@ class UiWiringMixin:
         _console_font.setPointSize(10)
         self.ffmpeg_console.setFont(_console_font)
         self.ffmpeg_console.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
+        self.ffmpeg_console.setMaximumBlockCount(5000)
         _lh = self.ffmpeg_console.fontMetrics().lineSpacing()
         self.ffmpeg_console.setFixedHeight(_lh * 3 + 12)
         _show = bool(settings_manager.get_settings().get("show_ffmpeg_console", False))

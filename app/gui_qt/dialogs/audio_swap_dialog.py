@@ -6,10 +6,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QObject, QRunnable, Qt, QThreadPool, Signal
 from PySide6.QtWidgets import (
     QAbstractItemView,
-    QApplication,
     QCheckBox,
     QComboBox,
     QDialog,
@@ -154,6 +153,27 @@ class _TrackPickerDialog(QDialog):
         return [self._tracks[row] for row in rows if 0 <= row < len(self._tracks)]
 
 
+class _TargetProbeSignals(QObject):
+    finished = Signal(str, object)
+
+
+class _TargetProbeWorker(QRunnable):
+    """Run ffprobe for one target video without blocking the UI thread."""
+
+    def __init__(self, path: str, ffprobe_bin: str) -> None:
+        super().__init__()
+        self.path = path
+        self.ffprobe_bin = ffprobe_bin
+        self.signals = _TargetProbeSignals()
+
+    def run(self) -> None:
+        try:
+            probe = probe_media(self.path, self.ffprobe_bin)
+        except Exception:
+            probe = MediaProbeResult(duration=0.0, audio_tracks=())
+        self.signals.finished.emit(self.path, probe)
+
+
 class AudioSwapDialog(QDialog):
     """Per-video audio track assignment dialog."""
 
@@ -176,17 +196,20 @@ class AudioSwapDialog(QDialog):
         self._durations: dict[str, float] = {}
         self._invalid_targets: list[str] = []
         self._loading = False
+        self._probe_pending: set[str] = set()
+        self._probe_workers: list[_TargetProbeWorker] = []
         self._default_format = output_format if output_format in ("mp4", "mkv", "mov") else "mp4"
 
         self.setWindowTitle(trs("Audio swap"))
         self.setMinimumSize(820, 560)
         self.resize(1040, 760)
         self._build_ui()
-        self._probe_targets()
         self._populate_targets()
         self._update_summary()
+        self._on_target_selection_changed()
         if self._targets:
             self.targets_list.setCurrentRow(0)
+        self._start_probe_targets()
 
     def exec(self) -> int:
         return exec_with_backdrop(self)
@@ -384,23 +407,41 @@ class AudioSwapDialog(QDialog):
 
     # ------------------------------------------------------------------ probing
 
-    def _probe_targets(self) -> None:
-        if not self._targets:
+    def _start_probe_targets(self) -> None:
+        self._probe_pending = set(self._targets)
+        if not self._probe_pending:
+            self._finalize_probe_targets()
             return
-        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
-        try:
-            for path in list(self._targets):
-                probe = probe_media(path, self._ffprobe_bin)
-                if not probe.has_video:
-                    self._invalid_targets.append(Path(path).name)
-                    self._targets.remove(path)
-                    self._jobs.pop(path, None)
-                    continue
-                self._probes[path] = probe
-                self._durations[path] = float(probe.duration)
-        finally:
-            QApplication.restoreOverrideCursor()
+        self._populate_targets()
+        self._on_target_selection_changed()
+        pool = QThreadPool.globalInstance()
+        for path in list(self._probe_pending):
+            worker = _TargetProbeWorker(path, self._ffprobe_bin)
+            worker.signals.finished.connect(
+                lambda p, pr, w=worker: self._on_target_probe_finished(p, pr, w)
+            )
+            self._probe_workers.append(worker)
+            pool.start(worker)
 
+    def _on_target_probe_finished(self, path: str, probe, worker=None) -> None:
+        if worker is not None:
+            try:
+                self._probe_workers.remove(worker)
+            except ValueError:
+                pass
+        self._probe_pending.discard(path)
+        if path in self._targets:
+            if not bool(getattr(probe, "has_video", False)):
+                self._invalid_targets.append(Path(path).name)
+                self._targets.remove(path)
+                self._jobs.pop(path, None)
+            else:
+                self._probes[path] = probe
+                self._durations[path] = float(getattr(probe, "duration", 0.0) or 0.0)
+        if not self._probe_pending:
+            self._finalize_probe_targets()
+
+    def _finalize_probe_targets(self) -> None:
         if self._invalid_targets:
             self.invalid_label.setText(
                 trs("Only video files can be targets. Skipped:")
@@ -408,6 +449,11 @@ class AudioSwapDialog(QDialog):
                 + ", ".join(self._invalid_targets)
             )
             self.invalid_label.setVisible(True)
+        self._populate_targets()
+        self._update_summary()
+        if self._targets:
+            self.targets_list.setCurrentRow(0)
+        self._on_target_selection_changed()
 
     def _populate_targets(self) -> None:
         self._loading = True
@@ -428,6 +474,8 @@ class AudioSwapDialog(QDialog):
 
     def _target_label(self, path: str, track_count: int, assigned_count: int) -> str:
         name = Path(path).name
+        if path in self._probe_pending:
+            return f"{name} — {trs('Analysing audio tracks...')}"
         if assigned_count > 0:
             assigned_text = trs("{var} assigned").replace("{var}", str(assigned_count), 1)
             return f"{name} — {assigned_text}"
@@ -473,7 +521,7 @@ class AudioSwapDialog(QDialog):
         self._refresh_slots_list()
 
     def _on_target_selection_changed(self) -> None:
-        has_targets = bool(self._selected_targets())
+        has_targets = bool(self._selected_targets()) and not self._probe_pending
         self.add_audio_button.setEnabled(has_targets)
         self.add_original_button.setEnabled(has_targets)
 

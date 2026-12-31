@@ -532,6 +532,7 @@ def extract_info(
     video_streams: list[str] = []
     audio_streams: list[str] = []
     audio_streams_data: list[dict] = []
+    raw_audio_streams: list[dict] = []
     for stream in probe.get("streams", []):
         codec_type = stream.get("codec_type", "")
 
@@ -635,6 +636,18 @@ def extract_info(
         elif codec_type == "audio":
             audio_streams.append(_compact_audio_summary(stream))
             audio_streams_data.append(_extract_audio_stream_data(stream))
+            # Compact raw stream info so the loudness/analysis worker does not
+            # need to run ffprobe on the same file again.
+            raw_audio_streams.append({
+                "codec_name": stream.get("codec_name", ""),
+                "sample_rate": stream.get("sample_rate", ""),
+                "sample_fmt": stream.get("sample_fmt", ""),
+                "bits_per_sample": stream.get("bits_per_sample", ""),
+                "bits_per_raw_sample": stream.get("bits_per_raw_sample", ""),
+                "channels": stream.get("channels", ""),
+                "bit_rate": stream.get("bit_rate", ""),
+                "tags": dict(stream.get("tags", {}) or {}),
+            })
             if info["audio"] == "no audio":
                 acodec      = stream.get("codec_name", "").upper()
                 sample_rate = stream.get("sample_rate", "")
@@ -699,6 +712,7 @@ def extract_info(
     info["video_streams"] = video_streams
     info["audio_streams"] = audio_streams
     info["audio_streams_data"] = audio_streams_data
+    info["__audio_streams_raw"] = raw_audio_streams
 
     if include_loudness:
         info = enrich_info_with_loudness(info, file_path, ffmpeg=ffmpeg)

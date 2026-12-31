@@ -91,9 +91,16 @@ class _LoudnessWorker(QRunnable):
 
     def run(self) -> None:
         from app.gui_qt.dialogs.audio_analysis_dialog import (
-            _AudioAnalysisWorker, _RESULT_CACHE, _ALL_RESULTS_CACHE, _PENDING_PATHS, _cache_key, build_file_info_patch,
+            _AudioAnalysisWorker, _PENDING_PATHS, build_file_info_patch,
+            store_cached_results,
         )
-        inner = _AudioAnalysisWorker(self._file_path, self._ffmpeg_bin, self._ffprobe_bin)
+        inner = _AudioAnalysisWorker(
+            self._file_path,
+            self._ffmpeg_bin,
+            self._ffprobe_bin,
+            prefetched_streams=self._base_info.get("__audio_streams_raw"),
+            prefetched_duration=float(self._base_info.get("__duration_seconds", 0.0) or 0.0),
+        )
         # Progress forwarding to the main-window progress bar.
         inner.signals.progress.connect(
             lambda pct: self.signals.progress.emit(self._file_path, pct / 100.0)
@@ -108,9 +115,7 @@ class _LoudnessWorker(QRunnable):
             _PENDING_PATHS.discard(self._file_path)
             self.signals.finished.emit(self._file_path, dict(self._base_info))
             return
-        key = _cache_key(self._file_path)
-        _RESULT_CACHE[key] = results[0]
-        _ALL_RESULTS_CACHE[key] = results
+        store_cached_results(self._file_path, results)
         _PENDING_PATHS.discard(self._file_path)
         enriched = dict(self._base_info)
         enriched.update(build_file_info_patch(results[0]))

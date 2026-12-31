@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from pathlib import Path
 
 from PySide6.QtCore import QProcess, Qt, QTimer
@@ -50,6 +51,9 @@ from app.shared.utils.theme import get_accent
 
 
 class RunFlowMixin:
+    _PROGRESS_TEXT_INTERVAL = 0.2  # seconds between status-text parses
+    _FFMPEG_LOG_CAP = 200_000      # characters kept in memory / conversion log
+
     def _start_command(self, command: str) -> None:
         launch = resolve_process_launch(command, self._ffmpeg_bin)
         if launch.get("error"):
@@ -69,6 +73,7 @@ class RunFlowMixin:
         self._process.readyReadStandardOutput.connect(self._on_process_stdout)
         self._process.finished.connect(self._on_process_finished)
         self._process.start()
+        self._last_progress_text_parse = 0.0
         
         # START the periodic progress update timer
         self._progress_timer = QTimer(self)
@@ -501,17 +506,37 @@ class RunFlowMixin:
         data = bytes(self._process.readAllStandardError()).decode("utf-8", errors="replace")
         self._stderr_buffer = append_capped_text(self._stderr_buffer, data, 12000)
         self._ffmpeg_full_log += data
+        if len(self._ffmpeg_full_log) > self._FFMPEG_LOG_CAP * 2:
+            self._ffmpeg_full_log = self._ffmpeg_full_log[-self._FFMPEG_LOG_CAP:]
         self._append_ffmpeg_console(data)
-        # Only update status text, not progress bar (timer is the primary source)
-        self._apply_process_progress_update(self._stderr_buffer, update_progress_bar=False)
+        # Only update status text, not progress bar (timer is the primary source).
+        self._maybe_parse_progress_text(self._stderr_buffer)
 
     def _on_process_stdout(self) -> None:
         if self._process is None:
             return
         data = bytes(self._process.readAllStandardOutput()).decode("utf-8", errors="replace")
         self._stdout_buffer = append_capped_text(self._stdout_buffer, data, 12000)
-        # Only update status text, not progress bar (timer is the primary source)
-        self._apply_process_progress_update(self._stdout_buffer, update_progress_bar=False)
+        # Only update status text, not progress bar (timer is the primary source).
+        self._maybe_parse_progress_text(self._stdout_buffer)
+
+    def _maybe_parse_progress_text(self, source_text: str) -> None:
+        """Throttle regex parsing of the FFmpeg output buffer.
+
+        readyRead* fires for every small output chunk; parsing the whole
+        buffer each time is wasteful. The progress bar is updated by a 500 ms
+        timer anyway, so status-text parsing is limited to a few times/second.
+        While duration is still unknown, parse immediately so auto-detection
+        stays prompt.
+        """
+        now = time.monotonic()
+        if (
+            self._run_duration_seconds <= 0
+            or (now - getattr(self, "_last_progress_text_parse", 0.0))
+            >= self._PROGRESS_TEXT_INTERVAL
+        ):
+            self._last_progress_text_parse = now
+            self._apply_process_progress_update(source_text, update_progress_bar=False)
 
     def _apply_process_progress_update(self, source_text: str, update_progress_bar: bool = True) -> None:
         progress_update = resolve_stderr_progress_update(

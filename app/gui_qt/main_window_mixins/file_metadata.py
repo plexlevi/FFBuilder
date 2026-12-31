@@ -378,7 +378,14 @@ class FileMetadataMixin:
 
         from app.gui_qt.dialogs.audio_analysis_dialog import AudioAnalysisDialog
 
-        dlg = AudioAnalysisDialog(path, ffmpeg_bin=self._ffmpeg_bin, ffprobe_bin=self._ffprobe_bin, parent=self)
+        dlg = AudioAnalysisDialog(
+            path,
+            ffmpeg_bin=self._ffmpeg_bin,
+            ffprobe_bin=self._ffprobe_bin,
+            parent=self,
+            prefetched_streams=self.current_file_info.get("__audio_streams_raw"),
+            prefetched_duration=float(self.current_file_info.get("__duration_seconds", 0.0) or 0.0),
+        )
         dlg.exec()
 
         patch = dlg.get_file_info_patch()
