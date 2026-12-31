@@ -1,17 +1,5 @@
 # FFBuilder — User Manual
 
-<p align="center">
-  <a href="https://github.com/plexlevi/FFBuilder/releases/download/v1.8.1-beta/FFBuilder-1.8.1-beta-windows-setup.exe">
-    <img src="https://img.shields.io/badge/Download-Windows-0078D4?style=for-the-badge&logo=data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0iI2ZmZiIgZD0iTTAgMy40NDlMOS43NSAyLjF2OS40NTFIMG0xMC45NDktOS42MDJMMjQgMHYxMS40SDEwLjk0OU0wIDEyLjZoOS43NXY5LjQ1MUwwIDIwLjY5OU0xMC45NDkgMTIuNkgyNFYyNGwtMTIuOS0xLjgwMSIvPjwvc3ZnPg==&logoColor=white" alt="Download for Windows">
-  </a>
-  <a href="https://github.com/plexlevi/FFBuilder/releases/download/v1.8.1-beta/FFBuilder-1.8.1-beta-macos.dmg">
-    <img src="https://img.shields.io/badge/Download-macOS-000000?style=for-the-badge&logo=apple&logoColor=white" alt="Download for macOS (Apple Silicon)">
-  </a>
-  <a href="https://github.com/plexlevi/FFBuilder/releases">
-    <img src="https://img.shields.io/badge/All_Releases-6e7681?style=for-the-badge&logo=github&logoColor=white" alt="All releases">
-  </a>
-</p>
-
 FFBuilder is a desktop **FFmpeg GUI** for Windows and macOS with a built-in **FFmpeg queue** for converting **multiple files** at once. It has two modes: a simple converter (**Easy**) and a full editor with presets, command preview and queue (**Normal**).
 
 ## Contents
@@ -26,6 +14,20 @@ FFBuilder is a desktop **FFmpeg GUI** for Windows and macOS with a built-in **FF
 8. [FAQ](#faq)
 
 ## Installation
+
+<p align="center">
+  <a href="https://github.com/plexlevi/FFBuilder/releases/download/v1.8.1-beta/FFBuilder-1.8.1-beta-windows-setup.exe">
+    <img src="https://img.shields.io/badge/Download-Windows-0078D4?style=for-the-badge&logo=data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0iI2ZmZiIgZD0iTTAgMy40NDlMOS43NSAyLjF2OS40NTFIMG0xMC45NDktOS42MDJMMjQgMHYxMS40SDEwLjk0OU0wIDEyLjZoOS43NXY5LjQ1MUwwIDIwLjY5OU0xMC45NDkgMTIuNkgyNFYyNGwtMTIuOS0xLjgwMSIvPjwvc3ZnPg==&logoColor=white" alt="Download for Windows">
+  </a>
+  <br>
+  <a href="https://github.com/plexlevi/FFBuilder/releases/download/v1.8.1-beta/FFBuilder-1.8.1-beta-macos.dmg">
+    <img src="https://img.shields.io/badge/Download-macOS-000000?style=for-the-badge&logo=apple&logoColor=white" alt="Download for macOS (Apple Silicon)">
+  </a>
+  <br>
+  <a href="https://github.com/plexlevi/FFBuilder/releases">
+    <img src="https://img.shields.io/badge/All_Releases-6e7681?style=for-the-badge&logo=github&logoColor=white" alt="All releases">
+  </a>
+</p>
 
 FFBuilder is distributed on the [GitHub Releases](https://github.com/plexlevi/FFBuilder/releases/latest) page. FFmpeg does not have to be installed manually: on first start FFBuilder detects that it is missing and installs it automatically.
 
