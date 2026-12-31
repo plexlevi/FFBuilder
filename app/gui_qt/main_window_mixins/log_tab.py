@@ -68,7 +68,7 @@ class LogTabMixin:
 
     def _purge_old_log_entries(self) -> None:
         s = settings_manager.get_settings()
-        if not bool(s.get("auto_delete_log", False)):
+        if not bool(s.get("auto_delete_log", True)):
             return
         days = int(s.get("log_retention_days", 30))
         if days < 1:

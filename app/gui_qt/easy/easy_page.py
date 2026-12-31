@@ -9,6 +9,7 @@ scrollable inspector on the right, and an action bar at the bottom.
 from __future__ import annotations
 
 from PySide6.QtCore import QEvent, QSize, Qt, Signal
+from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QButtonGroup,
@@ -191,6 +192,8 @@ class EasyPage(QWidget):
         self._control_map: dict[str, QWidget] = {}
         self._base_bitrate_ids: set[str] = set()
         self._source_meta: dict[str, str] = {}
+        self._thumbnails: dict[str, QPixmap] = {}
+        self._placeholder_icons: dict[bool, QIcon] = {}
         self._build_ui()
 
     # ------------------------------------------------------------------ helpers
@@ -269,6 +272,7 @@ class EasyPage(QWidget):
         )
         self.file_list.setTextElideMode(Qt.TextElideMode.ElideMiddle)
         self.file_list.setMinimumWidth(0)
+        self.file_list.setIconSize(QSize(96, 54))
         self.file_list.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
         self.file_list.setDefaultDropAction(Qt.DropAction.MoveAction)
         self.file_list.setDragEnabled(True)
@@ -588,9 +592,74 @@ class EasyPage(QWidget):
             rows = [self.file_list.currentRow()]
         return rows
 
+    def _placeholder_icon(self, has_video: bool) -> QIcon:
+        flag = bool(has_video)
+        cached = self._placeholder_icons.get(flag)
+        if cached is not None:
+            return cached
+        pix = QPixmap(192, 108)
+        pix.fill(Qt.GlobalColor.transparent)
+        p = QPainter(pix)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        dark = is_dark_mode()
+        bg = QColor("#2a2a2a") if dark else QColor("#e8e8e8")
+        border = QColor(255, 255, 255, 50) if dark else QColor(0, 0, 0, 50)
+        p.setBrush(bg)
+        p.setPen(QPen(border, 3))
+        p.drawRoundedRect(2, 2, 188, 104, 12, 12)
+        if flag:
+            path = QPainterPath()
+            path.moveTo(78, 34)
+            path.lineTo(128, 54)
+            path.lineTo(78, 74)
+            path.closeSubpath()
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(QColor(255, 255, 255, 160) if dark else QColor(50, 50, 50, 150))
+            p.drawPath(path)
+        else:
+            note_font = QFont("Tuffy")
+            note_font.setBold(True)
+            note_font.setPixelSize(52)
+            p.setFont(note_font)
+            p.setPen(QColor(255, 255, 255, 160) if dark else QColor(50, 50, 50, 150))
+            p.drawText(pix.rect(), Qt.AlignmentFlag.AlignCenter, "♪")
+        p.end()
+        pix.setDevicePixelRatio(2.0)
+        icon = QIcon(pix)
+        self._placeholder_icons[flag] = icon
+        return icon
+
+    def _apply_item_icon(
+        self,
+        item: QListWidgetItem,
+        path: str,
+        has_video: bool,
+    ) -> None:
+        thumb = self._thumbnails.get(path)
+        if thumb is not None and not thumb.isNull():
+            item.setIcon(QIcon(thumb))
+        else:
+            item.setIcon(self._placeholder_icon(has_video))
+
+    def set_file_thumbnails(self, thumbnails: dict[str, QPixmap]) -> None:
+        self._thumbnails = dict(thumbnails)
+        for row in range(self.file_list.count()):
+            item = self.file_list.item(row)
+            path = str(item.data(Qt.ItemDataRole.UserRole) or "")
+            has_video = bool(item.data(Qt.ItemDataRole.UserRole + 1))
+            self._apply_item_icon(item, path, has_video)
+
+    def update_file_thumbnail(self, path: str, pixmap: QPixmap) -> None:
+        self._thumbnails[path] = pixmap
+        for row in range(self.file_list.count()):
+            item = self.file_list.item(row)
+            if str(item.data(Qt.ItemDataRole.UserRole) or "") == path:
+                item.setIcon(QIcon(pixmap))
+                break
+
     def set_files(
         self,
-        rows: list[tuple[str, str, str]] | list[tuple[str, str]],
+        rows: list[tuple[str, str, str, bool]] | list[tuple[str, str, str]] | list[tuple[str, str]],
         current_row: int,
         selected_rows: list[int] | None = None,
     ) -> None:
@@ -603,10 +672,13 @@ class EasyPage(QWidget):
                 name = row_data[0]
                 subtitle = row_data[1]
                 path = row_data[2] if len(row_data) > 2 else ""
+                has_video = bool(row_data[3]) if len(row_data) > 3 else True
                 item = QListWidgetItem(f"{name}\n{subtitle}" if subtitle else name)
-                item.setSizeHint(QSize(0, 66 if subtitle else 40))
+                item.setSizeHint(QSize(0, 72 if subtitle else 60))
                 item.setToolTip(name)
                 item.setData(Qt.ItemDataRole.UserRole, str(path or ""))
+                item.setData(Qt.ItemDataRole.UserRole + 1, has_video)
+                self._apply_item_icon(item, str(path or ""), has_video)
                 self.file_list.addItem(item)
             self._syncing_files = False
         if current_row != self.file_list.currentRow():

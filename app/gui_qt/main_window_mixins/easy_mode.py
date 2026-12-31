@@ -1040,13 +1040,13 @@ class EasyModeMixin:
 
     # ------------------------------------------------------------------ state sync
 
-    def _easy_file_rows(self) -> list[tuple[str, str, str]]:
-        rows: list[tuple[str, str, str]] = []
+    def _easy_file_rows(self) -> list[tuple[str, str, str, bool]]:
+        rows: list[tuple[str, str, str, bool]] = []
         for info in self.files:
             name = str(info.get("filename", "") or Path(str(info.get("path", ""))).name)
             path = str(info.get("path", "") or "")
             if info.get("__loading__"):
-                rows.append((name, "…", path))
+                rows.append((name, "…", path, False))
                 continue
             duration_text = ""
             try:
@@ -1063,7 +1063,12 @@ class EasyModeMixin:
                 self._clean_meta(info.get("codec", "")),
                 duration_text,
             ]
-            rows.append((name, " · ".join(p for p in parts if p), path))
+            rows.append((
+                name,
+                " · ".join(p for p in parts if p),
+                path,
+                bool(info.get("video_streams")),
+            ))
         return rows
 
     def _easy_source_metadata(self) -> dict[str, str]:
@@ -1141,6 +1146,7 @@ class EasyModeMixin:
             for it in self.files_list_widget.selectedItems()
         })
         self.easy_page.set_files(rows, current_row, selected_rows=selected_rows)
+        self.easy_page.set_file_thumbnails(self._file_thumbnails)
         self.easy_page.set_source_metadata(self._easy_source_metadata())
 
         # Keep the Easy output field in sync with the engine's output path.

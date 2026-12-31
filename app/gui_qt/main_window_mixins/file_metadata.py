@@ -315,6 +315,8 @@ class FileMetadataMixin:
             return
         self._file_thumbnails[file_path] = pixmap
         self._update_file_row_at(idx)
+        if hasattr(self, "easy_page"):
+            self.easy_page.update_file_thumbnail(file_path, pixmap)
 
     def _make_files_list_item(self, info: dict) -> QListWidgetItem:
         path = str(info.get("path", "") or "")

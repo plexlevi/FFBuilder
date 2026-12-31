@@ -115,7 +115,7 @@ class SettingsDialog(QDialog):
         self.custom_suffix_edit.setText(str(self._settings.get("custom_suffix", "_converted")))
         self.success_sound_check.setChecked(bool(self._settings.get("sound_on_success", True)))
         self.error_sound_check.setChecked(bool(self._settings.get("sound_on_error", True)))
-        self.save_panes_check.setChecked(bool(self._settings.get("save_pane_sizes", False)))
+        self.save_panes_check.setChecked(bool(self._settings.get("save_pane_sizes", True)))
         self.auto_apply_preset_check.setChecked(bool(self._settings.get("auto_apply_last_preset", True)))
         self.auto_start_queue_check.setChecked(
             bool(self._settings.get("auto_start_queue_after_conversion", True))
@@ -123,7 +123,7 @@ class SettingsDialog(QDialog):
         self.auto_ebu_check.setChecked(bool(self._settings.get("auto_ebu_analysis", True)))
         self.show_console_check.setChecked(bool(self._settings.get("show_ffmpeg_console", False)))
         self.auto_update_check.setChecked(bool(self._settings.get("auto_check_updates", True)))
-        auto_delete = bool(self._settings.get("auto_delete_log", False))
+        auto_delete = bool(self._settings.get("auto_delete_log", True))
         self.auto_delete_log_check.setChecked(auto_delete)
         self.log_retention_days.setValue(int(self._settings.get("log_retention_days", 30)))
         self.log_retention_days.setEnabled(auto_delete)
