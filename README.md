@@ -16,11 +16,11 @@ FFBuilder is a desktop **FFmpeg GUI** for Windows and macOS with a built-in **FF
 ## Installation
 
 <p align="center">
-  <a href="https://github.com/plexlevi/FFBuilder/releases/download/v1.8.1-beta/FFBuilder-1.8.1-beta-windows-setup.exe">
+  <a href="https://github.com/plexlevi/FFBuilder/releases/download/v1.8.2/FFBuilder-1.8.2-windows-setup.exe">
     <img src="docs/badges/download-windows.png" width="220" height="28" alt="Download for Windows">
   </a>
   <br><br>
-  <a href="https://github.com/plexlevi/FFBuilder/releases/download/v1.8.1-beta/FFBuilder-1.8.1-beta-macos.dmg">
+  <a href="https://github.com/plexlevi/FFBuilder/releases/download/v1.8.2/FFBuilder-1.8.2-macos.dmg">
     <img src="docs/badges/download-macos.png" width="220" height="28" alt="Download for macOS (Apple Silicon)">
   </a>
   <br><br>
