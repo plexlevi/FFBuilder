@@ -215,7 +215,7 @@ class MainWindow(
             info = self._minimal_info(path, loading=True)
             self._file_index_by_path[path] = len(self.files)
             self.files.append(info)
-            self.files_list_widget.addItem(info.get("filename", Path(path).name))
+            self.files_list_widget.addItem(self._make_files_list_item(info))
             self._start_metadata_load(path)
 
         self._update_files_status_label()

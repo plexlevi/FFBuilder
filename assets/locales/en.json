@@ -429,5 +429,7 @@
   "Off": "Off",
   "Custom": "Custom",
   "Trim start": "Trim start",
-  "Trim end": "Trim end"
+  "Trim end": "Trim end",
+  "Concatenate selected videos": "Concatenate selected videos",
+  "Select at least two videos.": "Select at least two videos."
 }

@@ -8,8 +8,9 @@ scrollable inspector on the right, and an action bar at the bottom.
 
 from __future__ import annotations
 
-from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtCore import QEvent, QSize, Qt, Signal
 from PySide6.QtWidgets import (
+    QAbstractItemView,
     QButtonGroup,
     QCheckBox,
     QComboBox,
@@ -147,6 +148,7 @@ class _EasySection(QFrame):
 class EasyPage(QWidget):
     tile_selected = Signal(str)
     file_selected = Signal(int)
+    files_reordered = Signal(list)
     files_dropped = Signal(list)
     browse_requested = Signal()
     delete_requested = Signal(list)
@@ -266,7 +268,14 @@ class EasyPage(QWidget):
         )
         self.file_list.setTextElideMode(Qt.TextElideMode.ElideMiddle)
         self.file_list.setMinimumWidth(0)
+        self.file_list.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
+        self.file_list.setDefaultDropAction(Qt.DropAction.MoveAction)
+        self.file_list.setDragEnabled(True)
+        self.file_list.setAcceptDrops(True)
+        self.file_list.setDropIndicatorShown(True)
         self.file_list.currentRowChanged.connect(self._on_current_row_changed)
+        self.file_list.model().rowsMoved.connect(self._on_file_rows_moved)
+        self.file_list.installEventFilter(self)
         left_layout.addWidget(self.file_list, 1)
 
         main_row.addWidget(left, 11)
@@ -550,6 +559,16 @@ class EasyPage(QWidget):
         if row >= 0:
             self.file_selected.emit(row)
 
+    def _on_file_rows_moved(self, *_args) -> None:
+        if self._syncing_files:
+            return
+        paths: list[str] = []
+        for row in range(self.file_list.count()):
+            item = self.file_list.item(row)
+            paths.append(str(item.data(Qt.ItemDataRole.UserRole) or ""))
+        if paths and all(paths):
+            self.files_reordered.emit(paths)
+
     def _on_delete_clicked(self) -> None:
         rows = self.selected_rows()
         if rows:
@@ -561,16 +580,24 @@ class EasyPage(QWidget):
             rows = [self.file_list.currentRow()]
         return rows
 
-    def set_files(self, rows: list[tuple[str, str]], current_row: int) -> None:
+    def set_files(
+        self,
+        rows: list[tuple[str, str, str]] | list[tuple[str, str]],
+        current_row: int,
+    ) -> None:
         key = tuple(rows)
         if key != self._files_key:
             self._files_key = key
             self._syncing_files = True
             self.file_list.clear()
-            for name, subtitle in rows:
+            for row_data in rows:
+                name = row_data[0]
+                subtitle = row_data[1]
+                path = row_data[2] if len(row_data) > 2 else ""
                 item = QListWidgetItem(f"{name}\n{subtitle}" if subtitle else name)
                 item.setSizeHint(QSize(0, 66 if subtitle else 40))
                 item.setToolTip(name)
+                item.setData(Qt.ItemDataRole.UserRole, str(path or ""))
                 self.file_list.addItem(item)
             self._syncing_files = False
         if current_row != self.file_list.currentRow():
@@ -584,6 +611,26 @@ class EasyPage(QWidget):
         if has_files != self._has_files:
             self._has_files = has_files
             self._refresh_controls()
+
+    def eventFilter(self, obj, event) -> bool:  # noqa: N802
+        if obj is self.file_list:
+            event_type = event.type()
+            if event_type in (QEvent.Type.DragEnter, QEvent.Type.DragMove):
+                if event.mimeData().hasUrls():
+                    event.acceptProposedAction()
+                    return True
+            elif event_type == QEvent.Type.Drop:
+                if event.mimeData().hasUrls():
+                    paths = [
+                        u.toLocalFile()
+                        for u in event.mimeData().urls()
+                        if u.isLocalFile()
+                    ]
+                    if paths:
+                        self.files_dropped.emit(paths)
+                    event.acceptProposedAction()
+                    return True
+        return super().eventFilter(obj, event)
 
     def dragEnterEvent(self, event) -> None:  # noqa: N802
         if event.mimeData().hasUrls():

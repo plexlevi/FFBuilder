@@ -135,6 +135,7 @@ class EasyModeMixin:
 
         self.easy_page.tile_selected.connect(self._on_easy_tile_selected)
         self.easy_page.file_selected.connect(self._on_easy_file_selected)
+        self.easy_page.files_reordered.connect(self._on_easy_files_reordered)
         self.easy_page.files_dropped.connect(self._on_easy_files_dropped)
         self.easy_page.browse_requested.connect(self._on_easy_browse_files)
         self.easy_page.delete_requested.connect(self._on_easy_delete_rows)
@@ -383,6 +384,29 @@ class EasyModeMixin:
         if 0 <= row < self.files_list_widget.count():
             self.files_list_widget.setCurrentRow(row)
             self._sync_easy_state()
+
+    def _on_easy_files_reordered(self, paths: list) -> None:
+        info_by_path = {
+            str(info.get("path", "") or ""): info for info in self.files
+        }
+        new_files = []
+        for path in paths:
+            info = info_by_path.get(str(path or ""))
+            if info is None:
+                return
+            new_files.append(info)
+        if len(new_files) != len(self.files):
+            return
+        self.files[:] = new_files
+        self._rebuild_file_index()
+        easy_row = self.easy_page.file_list.currentRow()
+        self._rebuild_files_list_widget(current_row=easy_row)
+        idx = self.files_list_widget.currentRow()
+        if 0 <= idx < len(self.files):
+            self._on_file_selected(idx)
+        else:
+            self._clear_selected_file_state()
+        self._sync_easy_state()
 
     def _on_easy_delete_rows(self, rows: list) -> None:
         hidden = self.files_list_widget
@@ -987,12 +1011,13 @@ class EasyModeMixin:
 
     # ------------------------------------------------------------------ state sync
 
-    def _easy_file_rows(self) -> list[tuple[str, str]]:
-        rows: list[tuple[str, str]] = []
+    def _easy_file_rows(self) -> list[tuple[str, str, str]]:
+        rows: list[tuple[str, str, str]] = []
         for info in self.files:
             name = str(info.get("filename", "") or Path(str(info.get("path", ""))).name)
+            path = str(info.get("path", "") or "")
             if info.get("__loading__"):
-                rows.append((name, "…"))
+                rows.append((name, "…", path))
                 continue
             duration_text = ""
             try:
@@ -1009,7 +1034,7 @@ class EasyModeMixin:
                 self._clean_meta(info.get("codec", "")),
                 duration_text,
             ]
-            rows.append((name, " · ".join(p for p in parts if p)))
+            rows.append((name, " · ".join(p for p in parts if p), path))
         return rows
 
     def _easy_source_metadata(self) -> dict[str, str]:

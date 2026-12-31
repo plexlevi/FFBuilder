@@ -455,6 +455,41 @@ class QueueFlowMixin:
             3000,
         )
 
+    def _enqueue_concat_job(
+        self,
+        paths: list[str],
+        output_path: str,
+        command: str,
+        duration_seconds: float = 0.0,
+    ) -> None:
+        """Add a pre-built concatenation job to the queue."""
+        if len(paths) < 2 or not output_path or not command:
+            return
+        command = cmd_macros.ensure_overwrite_flag(command)
+        queue_item = _ConversionQueueItem(
+            queue_id=self._queue_next_id,
+            label=Path(output_path).name,
+            input_path=str(paths[0]),
+            output_path=str(output_path),
+            command=command,
+            duration_seconds=float(duration_seconds or 0.0),
+        )
+        self._queue_next_id += 1
+        self._queue_items.append(queue_item)
+        self._save_queue_state()
+        self._refresh_queue_view()
+        if self._queue_tree_widget is not None:
+            for idx in range(self._queue_tree_widget.topLevelItemCount()):
+                item = self._queue_tree_widget.topLevelItem(idx)
+                if item.data(0, Qt.ItemDataRole.UserRole) == queue_item.queue_id:
+                    self._queue_tree_widget.setCurrentItem(item)
+                    break
+        self._show_queue_tab()
+        self._set_status(
+            trs("Added to queue: {var}").replace("{var}", queue_item.label, 1),
+            3000,
+        )
+
     def _edit_queue_item_command(self, tree_item: QTreeWidgetItem) -> None:
         queue_id = tree_item.data(0, Qt.ItemDataRole.UserRole)
         queue_item = next((q for q in self._queue_items if q.queue_id == queue_id), None)

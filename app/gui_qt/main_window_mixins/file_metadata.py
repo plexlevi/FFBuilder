@@ -11,16 +11,21 @@ from PySide6.QtWidgets import (
     QDialog,
     QFileDialog,
     QHeaderView,
+    QListWidgetItem,
     QMenu,
     QMessageBox,
     QTreeWidgetItem,
 )
 
+from app.domain import video_concat
+from app.shared import settings as settings_manager
 from app.shared.i18n import trs
 from app.gui_qt.main_window_parts import (
     build_metadata_columns,
+    compute_output_path_with_suffix,
     default_file_info_save_path,
     delete_files_by_rows,
+    normalized_output_format,
     resolve_audio_analysis_request,
     resolve_current_file_info_text,
     resolve_file_rows_for_deletion,
@@ -90,11 +95,28 @@ class FileMetadataMixin:
         self.clear_files_button.setEnabled(has_selection)
 
     def eventFilter(self, obj, event) -> bool:
-        if obj is self.files_list_widget and event.type() == QEvent.Type.KeyPress:
-            if event.key() in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace):
-                if self.files_list_widget.selectedItems():
-                    self._delete_selected_file()
-                return True
+        if obj is self.files_list_widget:
+            event_type = event.type()
+            if event_type in (QEvent.Type.DragEnter, QEvent.Type.DragMove):
+                if event.mimeData().hasUrls():
+                    event.acceptProposedAction()
+                    return True
+            elif event_type == QEvent.Type.Drop:
+                if event.mimeData().hasUrls():
+                    paths = [
+                        u.toLocalFile()
+                        for u in event.mimeData().urls()
+                        if u.isLocalFile()
+                    ]
+                    if paths:
+                        self._load_files(paths)
+                    event.acceptProposedAction()
+                    return True
+            elif event_type == QEvent.Type.KeyPress:
+                if event.key() in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace):
+                    if self.files_list_widget.selectedItems():
+                        self._delete_selected_file()
+                    return True
         return super().eventFilter(obj, event)
 
     def _rebuild_file_index(self) -> None:
@@ -103,6 +125,52 @@ class FileMetadataMixin:
             for idx, item in enumerate(self.files)
             if str(item.get("path", "") or "")
         }
+
+    def _make_files_list_item(self, info: dict) -> QListWidgetItem:
+        path = str(info.get("path", "") or "")
+        filename = str(info.get("filename", "") or Path(path).name)
+        item = QListWidgetItem(filename)
+        item.setData(Qt.ItemDataRole.UserRole, path)
+        return item
+
+    def _rebuild_files_list_widget(self, *, current_row: int | None = None) -> None:
+        if current_row is None:
+            current_row = self.files_list_widget.currentRow()
+        self.files_list_widget.blockSignals(True)
+        try:
+            self.files_list_widget.clear()
+            for info in self.files:
+                self.files_list_widget.addItem(self._make_files_list_item(info))
+            if 0 <= current_row < self.files_list_widget.count():
+                self.files_list_widget.setCurrentRow(current_row)
+            elif current_row >= 0:
+                self.files_list_widget.setCurrentRow(-1)
+        finally:
+            self.files_list_widget.blockSignals(False)
+
+    def _on_files_rows_moved(self, *_args) -> None:
+        """Keep ``self.files`` in the same order as the drag-reordered list."""
+        info_by_path = {
+            str(info.get("path", "") or ""): info for info in self.files
+        }
+        new_files: list[dict] = []
+        for row in range(self.files_list_widget.count()):
+            item = self.files_list_widget.item(row)
+            path = str(item.data(Qt.ItemDataRole.UserRole) or "")
+            info = info_by_path.get(path)
+            if info is None:
+                return
+            new_files.append(info)
+        if len(new_files) != len(self.files):
+            return
+        self.files[:] = new_files
+        self._rebuild_file_index()
+        idx = self.files_list_widget.currentRow()
+        if 0 <= idx < len(self.files):
+            self._on_file_selected(idx)
+        else:
+            self._clear_selected_file_state()
+        self._update_clear_files_button()
 
     def _on_clear_files(self) -> None:
         self.files.clear()
@@ -173,9 +241,15 @@ class FileMetadataMixin:
                     item.setSelected(True)
 
         multi = len(self.files_list_widget.selectedItems()) > 1
+        selected_video_paths = [
+            path for path in self._selected_media_paths()
+            if video_concat.is_video_path(path)
+        ]
 
         menu = QMenu(self.files_list_widget)
         queue_action = menu.addAction(trs("Add to queue"))
+        concat_action = menu.addAction(trs("Concatenate selected videos"))
+        concat_action.setEnabled(len(selected_video_paths) >= 2)
         audio_swap_action = menu.addAction(trs("Audio swap..."))
         audio_swap_action.setEnabled(
             bool(self.files_list_widget.selectedItems()) or self.files_list_widget.currentRow() >= 0
@@ -201,6 +275,8 @@ class FileMetadataMixin:
         if action == queue_action:
             self._enqueue_current_file()
             self._show_queue_tab()
+        elif action == concat_action:
+            self._concatenate_selected_videos()
         elif action == audio_swap_action:
             self._open_audio_swap_dialog()
         elif action is not None and play_action is not None and action == play_action:
@@ -217,6 +293,56 @@ class FileMetadataMixin:
             self._delete_selected_file()
         elif action == clear_all_action:
             self._on_clear_files()
+
+    def _concatenate_selected_videos(self) -> None:
+        """Queue a stream-copy concatenation of selected videos in list order."""
+        paths = [
+            path for path in self._selected_media_paths()
+            if video_concat.is_video_path(path)
+        ]
+        if len(paths) < 2:
+            QMessageBox.information(
+                self,
+                trs("Concatenate selected videos"),
+                trs("Select at least two videos."),
+            )
+            return
+
+        first_path = paths[0]
+        extension = Path(first_path).suffix.lstrip(".").lower()
+        if not extension:
+            extension = normalized_output_format(
+                self.output_format_combo.currentText(), "mp4"
+            )
+        suffix = settings_manager.get_output_suffix("_concat")
+        output_path = compute_output_path_with_suffix(first_path, extension, suffix)
+        selected_resolved = {str(Path(path).resolve()).lower() for path in paths}
+        if str(Path(output_path).resolve()).lower() in selected_resolved:
+            output_path = str(
+                Path(first_path).with_name(f"{Path(first_path).stem}_concat.{extension}")
+            )
+
+        try:
+            list_path = video_concat.write_concat_list_file(paths)
+        except Exception as exc:
+            QMessageBox.critical(
+                self, trs("Concatenate selected videos"), str(exc)
+            )
+            return
+
+        command = video_concat.build_concat_command(list_path, output_path)
+        total_duration = 0.0
+        for path in paths:
+            idx = self._file_index_by_path.get(path, -1)
+            if 0 <= idx < len(self.files):
+                try:
+                    total_duration += float(
+                        self.files[idx].get("__duration_seconds", 0.0) or 0.0
+                    )
+                except (TypeError, ValueError):
+                    pass
+
+        self._enqueue_concat_job(paths, output_path, command, total_duration)
 
     def _run_audio_analysis_for_selection(self) -> None:
         """Analyse the selected file, or all selected files in the background."""

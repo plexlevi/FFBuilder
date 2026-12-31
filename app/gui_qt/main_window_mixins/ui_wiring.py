@@ -6,6 +6,7 @@ from PySide6.QtCore import QEvent, QObject, Qt
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
     QApplication,
+    QAbstractItemView,
     QAbstractScrollArea,
     QComboBox,
     QDialog,
@@ -290,6 +291,12 @@ class UiWiringMixin:
         self.files_list_widget.itemSelectionChanged.connect(self._update_clear_files_button)
         self.files_list_widget.setContextMenuPolicy(Qt.CustomContextMenu)
         self.files_list_widget.customContextMenuRequested.connect(self._show_file_context_menu)
+        self.files_list_widget.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
+        self.files_list_widget.setDefaultDropAction(Qt.DropAction.MoveAction)
+        self.files_list_widget.setDragEnabled(True)
+        self.files_list_widget.setAcceptDrops(True)
+        self.files_list_widget.setDropIndicatorShown(True)
+        self.files_list_widget.model().rowsMoved.connect(self._on_files_rows_moved)
         self.files_list_widget.installEventFilter(self)
 
         self.metadata_tree.setContextMenuPolicy(Qt.CustomContextMenu)

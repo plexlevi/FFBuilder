@@ -528,5 +528,7 @@
   "Off": "Ki",
   "Custom": "Egyéni",
   "Trim start": "Kezdet",
-  "Trim end": "Vége"
+  "Trim end": "Vége",
+  "Concatenate selected videos": "Kijelölt videók összefűzése",
+  "Select at least two videos.": "Jelölj ki legalább két videót."
 }
