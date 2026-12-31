@@ -210,6 +210,7 @@ class MainWindow(
             new_paths.append(path)
         if not new_paths:
             return
+        first_new_row = len(self.files)
 
         for path in new_paths:
             info = self._minimal_info(path, loading=True)
@@ -219,8 +220,16 @@ class MainWindow(
             self._start_metadata_load(path)
 
         self._update_files_status_label()
+        # Select only the freshly added files (so e.g. adding 2 files to an
+        # existing list leaves exactly those last two selected).
+        self.files_list_widget.clearSelection()
+        for row in range(first_new_row, len(self.files)):
+            item = self.files_list_widget.item(row)
+            if item is not None:
+                item.setSelected(True)
         if self.files:
             self.files_list_widget.setCurrentRow(len(self.files) - 1)
+        self._update_clear_files_button()
         # Loading (or dropping) files always brings the Conversion tab forward.
         conversion_idx = self.builder_tabs.indexOf(self.conversion_tab)
         if conversion_idx >= 0 and self.builder_tabs.currentIndex() != conversion_idx:

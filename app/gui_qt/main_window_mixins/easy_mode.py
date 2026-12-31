@@ -135,6 +135,7 @@ class EasyModeMixin:
 
         self.easy_page.tile_selected.connect(self._on_easy_tile_selected)
         self.easy_page.file_selected.connect(self._on_easy_file_selected)
+        self.easy_page.files_selected.connect(self._on_easy_files_selected)
         self.easy_page.files_reordered.connect(self._on_easy_files_reordered)
         self.easy_page.files_dropped.connect(self._on_easy_files_dropped)
         self.easy_page.browse_requested.connect(self._on_easy_browse_files)
@@ -382,8 +383,36 @@ class EasyModeMixin:
 
     def _on_easy_file_selected(self, row: int) -> None:
         if 0 <= row < self.files_list_widget.count():
-            self.files_list_widget.setCurrentRow(row)
+            self.files_list_widget.blockSignals(True)
+            try:
+                self.files_list_widget.setCurrentRow(row)
+                self.files_list_widget.clearSelection()
+                for item in self.easy_page.file_list.selectedItems():
+                    easy_row = self.easy_page.file_list.row(item)
+                    if 0 <= easy_row < self.files_list_widget.count():
+                        target = self.files_list_widget.item(easy_row)
+                        if target is not None:
+                            target.setSelected(True)
+            finally:
+                self.files_list_widget.blockSignals(False)
             self._sync_easy_state()
+
+    def _on_easy_files_selected(self, rows: list) -> None:
+        self.files_list_widget.blockSignals(True)
+        try:
+            self.files_list_widget.clearSelection()
+            for row in rows:
+                target_row = int(row)
+                if 0 <= target_row < self.files_list_widget.count():
+                    item = self.files_list_widget.item(target_row)
+                    if item is not None:
+                        item.setSelected(True)
+            current = self.easy_page.file_list.currentRow()
+            if 0 <= current < self.files_list_widget.count():
+                self.files_list_widget.setCurrentRow(current)
+        finally:
+            self.files_list_widget.blockSignals(False)
+        self._sync_easy_state()
 
     def _on_easy_files_reordered(self, paths: list) -> None:
         info_by_path = {
@@ -1107,7 +1136,11 @@ class EasyModeMixin:
 
         rows = self._easy_file_rows()
         current_row = self.files_list_widget.currentRow()
-        self.easy_page.set_files(rows, current_row)
+        selected_rows = sorted({
+            self.files_list_widget.row(it)
+            for it in self.files_list_widget.selectedItems()
+        })
+        self.easy_page.set_files(rows, current_row, selected_rows=selected_rows)
         self.easy_page.set_source_metadata(self._easy_source_metadata())
 
         # Keep the Easy output field in sync with the engine's output path.

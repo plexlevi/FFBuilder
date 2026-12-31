@@ -148,6 +148,7 @@ class _EasySection(QFrame):
 class EasyPage(QWidget):
     tile_selected = Signal(str)
     file_selected = Signal(int)
+    files_selected = Signal(list)
     files_reordered = Signal(list)
     files_dropped = Signal(list)
     browse_requested = Signal()
@@ -274,6 +275,7 @@ class EasyPage(QWidget):
         self.file_list.setAcceptDrops(True)
         self.file_list.setDropIndicatorShown(True)
         self.file_list.currentRowChanged.connect(self._on_current_row_changed)
+        self.file_list.itemSelectionChanged.connect(self._on_file_selection_changed)
         self.file_list.model().rowsMoved.connect(self._on_file_rows_moved)
         self.file_list.installEventFilter(self)
         left_layout.addWidget(self.file_list, 1)
@@ -559,6 +561,12 @@ class EasyPage(QWidget):
         if row >= 0:
             self.file_selected.emit(row)
 
+    def _on_file_selection_changed(self) -> None:
+        if self._syncing_files:
+            return
+        rows = sorted({self.file_list.row(it) for it in self.file_list.selectedItems()})
+        self.files_selected.emit(rows)
+
     def _on_file_rows_moved(self, *_args) -> None:
         if self._syncing_files:
             return
@@ -584,6 +592,7 @@ class EasyPage(QWidget):
         self,
         rows: list[tuple[str, str, str]] | list[tuple[str, str]],
         current_row: int,
+        selected_rows: list[int] | None = None,
     ) -> None:
         key = tuple(rows)
         if key != self._files_key:
@@ -607,6 +616,16 @@ class EasyPage(QWidget):
             else:
                 self.file_list.setCurrentRow(-1)
             self._syncing_files = False
+        if selected_rows is not None:
+            self._syncing_files = True
+            try:
+                self.file_list.clearSelection()
+                for row_idx in selected_rows:
+                    item = self.file_list.item(int(row_idx))
+                    if item is not None:
+                        item.setSelected(True)
+            finally:
+                self._syncing_files = False
         has_files = bool(rows)
         if has_files != self._has_files:
             self._has_files = has_files
