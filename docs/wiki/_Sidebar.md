@@ -1,0 +1,21 @@
+# FFBuilder Wiki
+
+- [Home](Home.md)
+- **Using FFBuilder**
+  - [Installation & Updates](Installation-and-Updates.md)
+  - [Easy Mode](Easy-Mode.md)
+  - [Normal Mode](Normal-Mode.md)
+  - [Queue](Queue.md)
+  - [Presets](Presets.md)
+  - [Images](Images.md)
+  - [Overlays](Overlays.md)
+  - [Audio Tools](Audio-Tools.md)
+- **Power user**
+  - [Commands & Placeholders](Advanced-Commands.md)
+  - [Hardware & FFmpeg](Hardware-and-FFmpeg.md)
+  - [Settings](Settings.md)
+  - [Menu & Shortcuts](Menu-and-Shortcuts.md)
+- **Development**
+  - [Building from Source](Building-from-Source.md)
+  - [Troubleshooting](Troubleshooting.md)
+  - [FAQ](FAQ.md)

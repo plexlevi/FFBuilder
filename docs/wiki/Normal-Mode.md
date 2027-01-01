@@ -1,0 +1,92 @@
+# Normal Mode
+
+Normal mode is the full editor. Switch to it with the **Normal** button in the top bar or `Ctrl+2` (`Cmd+2` on macOS).
+
+![FFBuilder — Normal mode](../screenshots/normal-mode.png)
+
+## Conversion tab
+
+The Conversion tab is the main workspace. Its vertical splitter separates the **Files + File metadata** area from the **Command preview + Output** area; drag the splitter grip to resize.
+
+### Files list
+
+- Add files with **Open** (`Ctrl+O`), drag & drop, or the file context menu.
+- Each row is a rich card with thumbnail, filename, codec/resolution/FPS metadata, file size and **Estimated out** size.
+- Click a row to load its metadata and command; multiple files can be selected.
+- Drag rows to reorder the list.
+- Right-click a file for:
+  - **Add to queue** — adds selected file(s) to the queue using the active preset/command.
+  - **Concatenate selected videos → Keep originals / Delete originals after concatenation** — stream-copy concatenation of two or more selected videos into a `_concat` file; the concatenation list file is cleaned up when the queue item is removed.
+  - **Audio swap...** — open the audio replacement dialog for selected video(s).
+  - **Play** — open the file in the default system player.
+  - **Open folder** — open the source folder.
+  - **Audio analysis** — analyze loudness/audio for the selected file(s).
+  - **Save chart** — save loudness graph PNG(s).
+  - **Delete selected** — remove from the list (does not delete source files).
+  - **Clear all** — clear the whole list.
+
+### File metadata
+
+The table displays the selected file's metadata in two side-by-side columns:
+- Left: Path, Size, Duration, Title, Date, Encoder, Comment, Resolution, Video bitrate, and other stream fields.
+- Right: Audio codec, bitrate, sample rate, bit depth, channels, layout, language, title, LUFS etc.
+- Right-click the table for **Copy** and **Save file info as TXT**.
+- When a file is analyzed, loudness values are patched into the metadata.
+
+### Presets dropdown
+
+The **Presets** button in the files header opens the category → preset menu of all built-in and user presets. Choosing a preset:
+- sets it as active (bold command preview with accent border),
+- updates output container/extension and output path,
+- remembers it as last used preset (when *Automatically apply last used preset* is enabled).
+
+You can also select presets in the **Presets** tab and double-click one to apply it.
+
+### Command preview
+
+The editable command preview shows the exact FFmpeg command for the selected input, output and preset. It is always the ground truth.
+
+- **Automatic mode:** while a preset is active and not manually edited, changing input/output paths updates the command automatically.
+- **Manual editing:** typing directly in the preview switches to manual mode — the command becomes primary; changing the selected file/output remaps only the input and output paths inside your edited command.
+- **Visual editor...** opens the visual parameter editor (see below).
+- **Default state** resets the command to the default visual-editor command.
+- Right-click the preview for Undo/Redo/Cut/Copy/Paste/Clear and **Copy command** (`Ctrl+Shift+C`).
+- Invalid/empty commands are caught by validation before running.
+
+### Visual editor
+
+![FFBuilder — Visual editor](../screenshots/visual-editor.png)
+
+The Visual editor builds an FFmpeg command from parameter rows grouped by sections. Tick a parameter to enable it, set its value, and the command preview updates live. Press the `?` button next to a parameter for built-in help/examples; **Default state** resets the editor.
+
+You can open the Visual editor:
+- from the Conversion tab button, or
+- inside the preset editor (to generate a command and save it as a preset).
+
+### Output and run
+
+- **Output** — output path with **Browse** and the container format selector (`mp4`, `mkv`, `mov`, `mp3`, `wav`, `jpg`, `png`, …). The format description appears next to it.
+- If the output file already exists, FFBuilder asks: **Overwrite**, **Create new name** (automatic numbering `_001`, `_002`, …) or **Skip**.
+- **Run** (`F5`) starts the conversion; while running it becomes **Stop** (`Ctrl+Shift+X`). The progress bar and status line show current file, progress, speed and ETA.
+- Optional **FFmpeg console** output can be shown via **Settings → Show FFmpeg console output**.
+- Completed conversions are added to the conversion log.
+
+## Tabs
+
+- **Conversion** (`Ctrl+3`) — files, metadata, command preview, output, run.
+- **Queue** (`Ctrl+4`) — batch queue; see [Queue](Queue.md).
+- **Presets** (`Ctrl+5`) — preset library; see [Presets](Presets.md).
+- **Log** (`Ctrl+6`) — conversion history.
+
+## Log tab
+
+Shows completed conversion history with timestamp, input, output and status (Success / Error / Stopped), colored by result.
+
+- Double-click a row to open the **FFmpeg output** dialog with the full console output (copy button included).
+- Right-click or use **Delete** / **Delete selected** to remove entries; context menu also has **Clear all**.
+- Log is persisted to `~/Documents/FFBuilder/conversions.log` (JSON Lines).
+- **Settings → Log** controls automatic deletion of entries older than N days (default 30 days).
+
+## Status bar
+
+The bottom status bar shows file count, loudness/EBU progress, current status messages and the **Run** button on the Conversion tab. Hover messages and transient statuses appear next to the progress bar.
