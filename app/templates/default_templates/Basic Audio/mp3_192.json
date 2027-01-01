@@ -1,0 +1,8 @@
+{
+  "name": "MP3 192 kbps",
+  "desc": "Everyday MP3 at 192 kbps, 44.1 kHz stereo.",
+  "cmd": "ffmpeg -y -i {input} -vn -c:a libmp3lame -b:a 192k -ar 44100 -ac 2 {output}",
+  "output_suffix": "",
+  "output_extension": "mp3",
+  "order": 20
+}

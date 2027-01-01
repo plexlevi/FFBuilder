@@ -1,0 +1,8 @@
+{
+  "name": "WAV 48k 32-bit Float Stereo",
+  "desc": "32-bit float PCM stereo for mixing; first audio track.",
+  "cmd": "ffmpeg -y -i {input} -vn -map 0:a:0? -c:a pcm_f32le -ar 48000 -ac 2 {output}",
+  "output_suffix": "_32f",
+  "output_extension": "wav",
+  "order": 22
+}

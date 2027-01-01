@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from app.domain import cmd_macros
+from app.domain import cmd_macros, command_size_estimator
 from app.gui_qt.easy import (
     EASY_AUDIO_BITRATE_OPTIONS,
     EASY_AUDIO_CHANNEL_OPTIONS,
@@ -50,7 +50,9 @@ from app.gui_qt.main_window_parts import (
     _ConversionQueueItem,
     expand_template_command,
     is_process_running,
+    resolve_template_by_index,
     set_line_edit_text_at_start,
+    template_output_extension,
     template_output_suffix,
     validate_queue_snapshot,
 )
@@ -184,6 +186,11 @@ class EasyModeMixin:
         ):
             combo.installEventFilter(self._combo_wheel_guard)
 
+        self._easy_custom_template: dict | None = None
+        self._easy_custom_template_idx: int | None = None
+        self.easy_page.preset_menu.triggered.connect(
+            self._on_easy_preset_menu_triggered
+        )
         self._easy_last_output_dir = ""
         self._easy_syncing_controls = False
         current_bitrate = self.easy_page.current_target_bitrate()
@@ -274,7 +281,10 @@ class EasyModeMixin:
         self._update_mode_buttons()
 
         if is_easy:
-            self._easy_apply_preset(preset_by_id(self.easy_page.current_preset_id()))
+            if self._easy_custom_template is not None:
+                self._refresh_easy_custom_template()
+            else:
+                self._easy_apply_preset(preset_by_id(self.easy_page.current_preset_id()))
             self._root_stack.setCurrentIndex(1)
             self._ui.statusBarContentWidget.setVisible(False)
             self._sync_easy_state()
@@ -365,6 +375,12 @@ class EasyModeMixin:
     def _update_easy_gpu_status(self) -> None:
         if not hasattr(self, "easy_page"):
             return
+        if self._easy_custom_template is not None:
+            name = str(self._easy_custom_template.get("name", "") or "")
+            self.easy_page.set_gpu_status(
+                trs("Custom preset: {var}").replace("{var}", name, 1), False
+            )
+            return
         preset = preset_by_id(self.easy_page.current_preset_id())
         if preset.is_image:
             self.easy_page.set_gpu_status(trs("Image conversion (CPU)"), False)
@@ -405,6 +421,7 @@ class EasyModeMixin:
                             target.setSelected(True)
             finally:
                 self.files_list_widget.blockSignals(False)
+            self._on_file_selected(row)
             self._sync_easy_state()
 
     def _on_easy_files_selected(self, rows: list) -> None:
@@ -422,6 +439,9 @@ class EasyModeMixin:
                 self.files_list_widget.setCurrentRow(current)
         finally:
             self.files_list_widget.blockSignals(False)
+        current = self.files_list_widget.currentRow()
+        if 0 <= current < len(self.files):
+            self._on_file_selected(current)
         self._sync_easy_state()
 
     def _on_easy_files_reordered(self, paths: list) -> None:
@@ -464,6 +484,62 @@ class EasyModeMixin:
         self._sync_easy_state()
 
     # ------------------------------------------------------------------ control handlers
+
+    def _on_easy_preset_menu_triggered(self, action) -> None:
+        idx = action.data()
+        if idx is None:
+            return
+        try:
+            idx = int(idx)
+        except (TypeError, ValueError):
+            return
+        tmpl = resolve_template_by_index(self._template_manager.templates, idx)
+        if tmpl is None:
+            return
+        self._easy_apply_custom_template(idx, tmpl)
+
+    def _easy_apply_custom_template(self, idx: int, tmpl: dict) -> None:
+        self._easy_custom_template = tmpl
+        self._easy_custom_template_idx = int(idx)
+        self._current_template_idx = int(idx)
+        self._active_preset = tmpl
+        self._command_manual = False
+        self._sync_template_list_to_index(int(idx))
+        settings_manager.save_settings(
+            {"last_used_preset_name": str(tmpl.get("name", "") or "")}
+        )
+        self.easy_page.clear_tile_selection()
+        self._refresh_easy_custom_template()
+
+    def _refresh_easy_custom_template(self) -> None:
+        tmpl = self._easy_custom_template
+        if tmpl is None:
+            return
+        ext = template_output_extension(tmpl)
+        if ext:
+            if self.output_format_combo.findText(ext) < 0:
+                self.output_format_combo.addItem(ext, ext)
+            if self.output_format_combo.currentText() != ext:
+                self.output_format_combo.setCurrentText(ext)
+        if self.current_file_info:
+            input_path = str(self.current_file_info.get("path", "") or "")
+            if input_path:
+                set_line_edit_text_at_start(
+                    self.output_path_line,
+                    self._compute_easy_output_path(input_path, tmpl),
+                )
+        self.easy_page.clear_tile_selection()
+        self.easy_page.set_video_section_enabled(True)
+        self.easy_page.set_audio_section_enabled(True)
+        self.easy_page.set_trim_section_enabled(True)
+        self.easy_page.set_custom_template_mode(True)
+        self._refresh_command()
+        self._update_command_mode_visual()
+        self._update_preset_button_text()
+        self.easy_page.set_output_path_text(self.output_path_line.text())
+        self._update_easy_filename_pattern()
+        self._update_easy_estimate()
+        self._update_easy_gpu_status()
 
     def _on_easy_tile_selected(self, tile_id: str) -> None:
         if tile_id == "image":
@@ -751,6 +827,8 @@ class EasyModeMixin:
         )
 
     def _easy_apply_preset(self, preset) -> None:
+        self._easy_custom_template = None
+        self._easy_custom_template_idx = None
         self.easy_page.set_current_preset(preset.id)
         self.easy_page.set_resolution_mode(preset.is_image)
         if preset.is_image:
@@ -983,6 +1061,29 @@ class EasyModeMixin:
 
         total_bytes = 0
         known_count = 0
+        if self._easy_custom_template is not None:
+            tmpl = self._easy_custom_template
+            fallback_fmt = template_output_extension(tmpl) or "mp4"
+            for info in self.files:
+                path = str(info.get("path", "") or "")
+                if not path:
+                    continue
+                output_path = self._compute_easy_output_path(path, tmpl)
+                command = expand_template_command(
+                    tmpl,
+                    input_path=path,
+                    output_path=output_path,
+                    fallback_fmt=fallback_fmt,
+                    ffprobe_bin=self._ffprobe_bin or "",
+                )
+                params = command_size_estimator.parse_command_params(command)
+                total_bytes += command_size_estimator.estimate_output_bytes(params, info)
+                known_count += 1
+            size_text = format_estimated_size(total_bytes) if known_count else "—"
+            self.easy_page.set_estimated_size(
+                trs("Estimated size: ~ {var}").replace("{var}", size_text)
+            )
+            return
         for info in self.files:
             try:
                 duration = float(info.get("__duration_seconds", 0.0) or 0.0)
@@ -1032,13 +1133,18 @@ class EasyModeMixin:
             return
 
         preset = preset_by_id(self.easy_page.current_preset_id())
-        self._easy_apply_preset(preset)
+        if self._easy_custom_template is not None:
+            tmpl = self._easy_custom_template
+            fallback_fmt = template_output_extension(tmpl) or "mp4"
+        else:
+            self._easy_apply_preset(preset)
+            tmpl = self._active_preset or preset_to_template(preset, trs(preset.label), "")
+            fallback_fmt = preset.output_extension
 
         if not self.files:
             QMessageBox.information(self, trs("No files"), trs("Select files to convert."))
             return
 
-        tmpl = self._active_preset or preset_to_template(preset, trs(preset.label), "")
         items: list[_ConversionQueueItem] = []
         failed: list[str] = []
         next_id = 1
@@ -1052,7 +1158,7 @@ class EasyModeMixin:
                 tmpl,
                 input_path=input_path,
                 output_path=output_path,
-                fallback_fmt=preset.output_extension,
+                fallback_fmt=fallback_fmt,
                 ffprobe_bin=self._ffprobe_bin or "",
             )
             command = cmd_macros.ensure_overwrite_flag(command)

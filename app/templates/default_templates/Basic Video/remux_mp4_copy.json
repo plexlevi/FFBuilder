@@ -1,0 +1,8 @@
+{
+  "name": "Remux to MP4 (copy)",
+  "desc": "Changes only the container: copies video and audio streams without re-encoding.",
+  "cmd": "ffmpeg -y -i {input} -map 0:v? -map 0:a? -c copy -movflags +faststart {output}",
+  "output_suffix": "_remux",
+  "output_extension": "mp4",
+  "order": 24
+}

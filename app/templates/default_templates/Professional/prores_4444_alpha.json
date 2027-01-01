@@ -1,0 +1,8 @@
+{
+  "name": "ProRes 4444 (alpha)",
+  "desc": "ProRes 4444 with alpha channel (yuva444p10le) for compositing, PCM audio.",
+  "cmd": "ffmpeg -y -i {input} -c:v prores_ks -profile:v 4 -vendor apl0 -pix_fmt yuva444p10le -c:a pcm_s24le -ar 48000 {output}",
+  "output_suffix": "_prores4444",
+  "output_extension": "mov",
+  "order": 2
+}

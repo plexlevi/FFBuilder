@@ -1,0 +1,8 @@
+{
+  "name": "WAV 48k 24-bit Stereo",
+  "desc": "Extracts the first audio track as stereo 48 kHz/24-bit WAV.",
+  "cmd": "ffmpeg -y -i {input} -vn -map 0:a:0? -c:a pcm_s24le -ar 48000 -ac 2 {output}",
+  "output_suffix": "_48k24",
+  "output_extension": "wav",
+  "order": 20
+}

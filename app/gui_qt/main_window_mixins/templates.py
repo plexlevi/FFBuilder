@@ -152,11 +152,9 @@ class TemplateCategoryMixin:
             return
         preview.setPlainText(str(command or ""))
 
-    def _populate_preset_menu(self) -> None:
-        menu = getattr(self, "preset_menu", None)
+    def _fill_preset_menu(self, menu) -> None:
         if menu is None:
             return
-
         menu.clear()
         for category in self._template_manager.categories():
             cat_templates = self._template_manager.templates_in_category(category)
@@ -170,19 +168,29 @@ class TemplateCategoryMixin:
         if not menu.actions():
             empty = menu.addAction(trs("No templates"))
             empty.setEnabled(False)
+
+    def _populate_preset_menu(self) -> None:
+        self._fill_preset_menu(getattr(self, "preset_menu", None))
+        easy_page = getattr(self, "easy_page", None)
+        if easy_page is not None:
+            self._fill_preset_menu(getattr(easy_page, "preset_menu", None))
         self._update_preset_button_text()
 
     def _update_preset_button_text(self) -> None:
-        button = getattr(self, "preset_button", None)
-        if button is None:
-            return
         active = self._active_preset
         name = str(active.get("name", "")) if active else trs("Preset")
-        elided = button.fontMetrics().elidedText(
-            name, Qt.TextElideMode.ElideMiddle, 280
-        )
-        button.setText(elided)
-        button.setToolTip(name if active else trs("Choose a preset"))
+        tooltip = name if active else trs("Choose a preset")
+        for button in (
+            getattr(self, "preset_button", None),
+            getattr(getattr(self, "easy_page", None), "preset_button", None),
+        ):
+            if button is None:
+                continue
+            elided = button.fontMetrics().elidedText(
+                name, Qt.TextElideMode.ElideMiddle, 280
+            )
+            button.setText(elided)
+            button.setToolTip(tooltip)
 
     def _on_preset_menu_triggered(self, action) -> None:
         global_idx = action.data()
@@ -371,9 +379,14 @@ class TemplateCategoryMixin:
         )
         if was_active and global_idx < len(self._template_manager.templates):
             self._active_preset = self._template_manager.templates[global_idx]
+            if getattr(self, "_easy_custom_template", None) is current:
+                self._easy_custom_template = self._active_preset
         self._reload_templates(select_cat=cat, select_tmpl_row=local_row)
         if was_active and not self._command_manual:
-            self._apply_template()
+            if getattr(self, "_easy_custom_template", None) is not None:
+                self._refresh_easy_custom_template()
+            else:
+                self._apply_template()
 
     def _delete_template(self) -> None:
         selected_rows = sorted({idx.row() for idx in self.templates_list.selectedIndexes()})
@@ -399,12 +412,26 @@ class TemplateCategoryMixin:
             for gi in global_indices
             if 0 <= gi < len(self._template_manager.templates)
         )
+        custom_deleted = getattr(self, "_easy_custom_template", None) is not None and any(
+            self._template_manager.templates[gi] is self._easy_custom_template
+            for gi in global_indices
+            if 0 <= gi < len(self._template_manager.templates)
+        )
         self._template_manager.delete(global_indices)
+        if custom_deleted:
+            self._easy_custom_template = None
+            self._easy_custom_template_idx = None
         if active_deleted:
             self._active_preset = None
             self._command_manual = True
             self._update_preset_button_text()
             self._update_command_mode_visual()
+            if custom_deleted and getattr(self, "_ui_mode", "normal") == "easy":
+                from app.gui_qt.easy.easy_presets import preset_by_id
+
+                self._easy_apply_preset(
+                    preset_by_id(self.easy_page.current_preset_id())
+                )
         last_used = (settings_manager.get_settings().get("last_used_preset_name", "") or "").strip()
         if last_used and last_used in names:
             settings_manager.save_settings({"last_used_preset_name": ""})

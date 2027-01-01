@@ -432,13 +432,15 @@ class ShellMixin:
 
     def _apply_saved_layout(self) -> None:
         settings = settings_manager.get_settings()
-        size = str(settings.get("window_size", "1140x760"))
+        defaults = settings_manager.default_layout_settings()
+        size = str(settings.get("window_size", defaults["window_size"]))
         if "x" in size:
             try:
                 w, h = size.split("x", 1)
                 self.resize(int(w), int(h))
             except Exception:
-                self.resize(1140, 760)
+                dw, dh = defaults["window_size"].split("x", 1)
+                self.resize(int(dw), int(dh))
 
         if not settings.get("save_pane_sizes", True):
             return
@@ -452,13 +454,29 @@ class ShellMixin:
                 pass
             return fallback
 
-        h_sizes = _parse_sizes(settings.get("splitter_main_horizontal", "320,820"), [320, 820])
-        v_sizes = _parse_sizes(settings.get("splitter_main_vertical", "560,260"), [560, 260])
-        cv_sizes = _parse_sizes(
-            settings.get("splitter_conversion_vertical", "400,300"), [400, 300]
+        def _fallback(key: str) -> list[int]:
+            return _parse_sizes(defaults[key], [300, 300])
+
+        h_sizes = _parse_sizes(
+            settings.get("splitter_main_horizontal", defaults["splitter_main_horizontal"]),
+            _fallback("splitter_main_horizontal"),
         )
-        fm_sizes = _parse_sizes(settings.get("splitter_files_metadata", "300,240"), [300, 240])
-        td_sizes = _parse_sizes(settings.get("splitter_templates_details", "260,260"), [260, 260])
+        v_sizes = _parse_sizes(
+            settings.get("splitter_main_vertical", defaults["splitter_main_vertical"]),
+            _fallback("splitter_main_vertical"),
+        )
+        cv_sizes = _parse_sizes(
+            settings.get("splitter_conversion_vertical", defaults["splitter_conversion_vertical"]),
+            _fallback("splitter_conversion_vertical"),
+        )
+        fm_sizes = _parse_sizes(
+            settings.get("splitter_files_metadata", defaults["splitter_files_metadata"]),
+            _fallback("splitter_files_metadata"),
+        )
+        td_sizes = _parse_sizes(
+            settings.get("splitter_templates_details", defaults["splitter_templates_details"]),
+            _fallback("splitter_templates_details"),
+        )
         if self.main_h_splitter.count() >= 2:
             self.main_h_splitter.setSizes(h_sizes)
         if self.conversion_v_splitter.count() >= 2:
@@ -468,8 +486,14 @@ class ShellMixin:
 
     def _save_layout_settings(self) -> None:
         # Do not overwrite the normal-mode splitter sizes while the easy page
-        # is shown (its widgets are hidden, so their sizes would be zero).
+        # is shown (its widgets are hidden, so their sizes would be zero),
+        # but still persist the window size.
         if getattr(self, "_ui_mode", "normal") == "easy":
+            settings = settings_manager.get_settings()
+            if settings.get("save_pane_sizes", True) and self.width() > 0 and self.height() > 0:
+                settings_manager.save_settings(
+                    {"window_size": f"{self.width()}x{self.height()}"}
+                )
             return
         settings = settings_manager.get_settings()
         if not settings.get("save_pane_sizes", True):

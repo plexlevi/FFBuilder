@@ -629,6 +629,7 @@ class AudioAnalysisDialog(QDialog):
         self._track_combo: QComboBox | None = None
 
         self.setWindowTitle(trs("Audio analysis"))
+        self.setProperty("_closeButtonSide", "left")
         self.resize(760, 780)
         self.setMinimumSize(680, 560)
 
@@ -668,6 +669,9 @@ class AudioAnalysisDialog(QDialog):
 
         self.file_label = w.findChild(QLabel, "fileLabel")
         self.file_label.setStyleSheet("font-size: 13pt; font-weight: 600;")
+        # Leave room for the top-left close button so a long filename cannot
+        # overlap it.
+        self.file_label.setContentsMargins(38, 0, 38, 0)
         self.file_label.setText(os.path.basename(self._file_path))
         self.status_label = w.findChild(QLabel, "statusLabel")
         self.status_label.setStyleSheet("font-size: 13pt;")

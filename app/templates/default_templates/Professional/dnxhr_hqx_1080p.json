@@ -1,0 +1,8 @@
+{
+  "name": "DNxHR HQX 1080p",
+  "desc": "Avid DNxHR HQX 10-bit 4:2:2 editing master, 1080p max, PCM 48 kHz/24-bit.",
+  "cmd": "ffmpeg -y -i {input} -vf \"scale=-2:'min(1080,ih)'\" -c:v dnxhd -profile:v dnxhr_hqx -pix_fmt yuv422p10le -b:v 176M -c:a pcm_s24le -ar 48000 {output}",
+  "output_suffix": "_dnxhr_hqx",
+  "output_extension": "mov",
+  "order": 3
+}

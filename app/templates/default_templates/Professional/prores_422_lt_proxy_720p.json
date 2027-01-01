@@ -1,0 +1,8 @@
+{
+  "name": "ProRes 422 LT Proxy 720p",
+  "desc": "Lightweight ProRes proxy for offline editing, 720p max, 48 kHz/24-bit PCM.",
+  "cmd": "ffmpeg -y -i {input} -vf \"scale=-2:'min(720,ih)'\" -c:v prores_ks -profile:v 1 -vendor apl0 -pix_fmt yuv422p10le -c:a pcm_s24le -ar 48000 {output}",
+  "output_suffix": "_proxy",
+  "output_extension": "mov",
+  "order": 1
+}

@@ -1,0 +1,8 @@
+{
+  "name": "Dialogue / Social -18 LUFS",
+  "desc": "Loudness normalization to -18 LUFS (TP -1.5 dB) for dialogue and social. Video is copied; audio is AAC 192k stereo.",
+  "cmd": "ffmpeg -y -i {input} -map 0:v? -c:v copy {recode_audio: -c:a aac -b:a 192k -ar 48000 -ac 2 -af loudnorm=I=-18:TP=-1.5:LRA=11} -movflags +faststart {output}",
+  "output_suffix": "_lufs18",
+  "output_extension": "mp4",
+  "order": 21
+}

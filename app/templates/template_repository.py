@@ -330,12 +330,10 @@ class TemplateManager:
                 except Exception:
                     pass
 
-        # 2. Ha még nincs semmi → alapértelmezett sablonok seedelése
-        all_json = list(self._user_dir.rglob("*.json"))
-        if not all_json:
-            self._seed_from_defaults()
-        else:
-            self._seed_new_default_categories()
+        # 2. Alapértelmezett sablonok szinkronizálása (új alapértelmezett
+        #    fájlok másolása meglévő telepítésekbe is, törölt sablonok
+        #    visszahozása nélkül).
+        self._sync_default_templates()
         all_json = list(self._user_dir.rglob("*.json"))
 
         # 3. Betöltés alkönyvtárakból
@@ -405,62 +403,44 @@ class TemplateManager:
             except Exception:
                 pass
 
-    def _seed_from_defaults(self) -> None:
-        """Alapértelmezett sablonok másolása a forrás almappa-struktúrával."""
-        if not self._default_dir.exists():
-            return
-        for src in sorted(self._default_dir.rglob("*.json")):
-            try:
-                cat = src.parent.name  # almappa neve = kategória neve
-                cat_dir = self._user_dir / cat
-                cat_dir.mkdir(exist_ok=True)
-                dst = cat_dir / src.name
-                if not dst.exists():
-                    shutil.copy2(src, dst)
-            except Exception:
-                pass
-        seeded = sorted(
-            d.name for d in self._default_dir.iterdir() if d.is_dir()
-        )
-        try:
-            marker = self._user_dir / ".seeded_default_categories"
-            marker.write_text(
-                json.dumps(seeded, ensure_ascii=False, indent=2),
-                encoding="utf-8",
-            )
-        except Exception:
-            pass
+    def _sync_default_templates(self) -> None:
+        """Copy newly added default templates into the user's template folder.
 
-    def _seed_new_default_categories(self) -> None:
-        """Copy newly added built-in categories (e.g. Images) into existing user folders.
-
-        A marker file prevents a category from being resurrected after the user
-        deliberately deletes it.
+        A per-file marker tracks which default templates were already seeded.
+        This lets new built-in presets appear after an update while a template
+        or category the user deliberately deleted is not resurrected.
         """
         if not self._default_dir.exists():
             return
-        marker = self._user_dir / ".seeded_default_categories"
-        try:
-            seeded = set(json.loads(marker.read_text(encoding="utf-8")))
-        except Exception:
-            seeded = set()
+        marker = self._user_dir / ".seeded_default_templates"
+        seeded: set[str] = set()
+        have_marker = marker.exists()
+        if have_marker:
+            try:
+                data = json.loads(marker.read_text(encoding="utf-8"))
+                if isinstance(data, list):
+                    seeded = {str(item) for item in data}
+            except Exception:
+                seeded = set()
+
         changed = False
-        for cat_dir in sorted(self._default_dir.iterdir()):
-            if not cat_dir.is_dir() or cat_dir.name in seeded:
+        for src in sorted(self._default_dir.rglob("*.json")):
+            try:
+                rel = src.relative_to(self._default_dir).as_posix()
+            except ValueError:
                 continue
-            target_cat = self._user_dir / cat_dir.name
-            if not target_cat.exists():
-                try:
-                    target_cat.mkdir(parents=True, exist_ok=True)
-                    for src in sorted(cat_dir.glob("*.json")):
-                        dst = target_cat / src.name
-                        if not dst.exists():
-                            shutil.copy2(src, dst)
-                except Exception:
-                    pass
-            seeded.add(cat_dir.name)
-            changed = True
-        if changed:
+            if rel in seeded:
+                continue
+            dst = self._user_dir / src.relative_to(self._default_dir)
+            try:
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                if not dst.exists():
+                    shutil.copy2(src, dst)
+                    changed = True
+                seeded.add(rel)
+            except Exception:
+                pass
+        if changed or not have_marker:
             try:
                 marker.write_text(
                     json.dumps(sorted(seeded), ensure_ascii=False, indent=2),
@@ -468,3 +448,11 @@ class TemplateManager:
                 )
             except Exception:
                 pass
+
+    def _seed_from_defaults(self) -> None:
+        """Backward-compatible alias for the default-template sync."""
+        self._sync_default_templates()
+
+    def _seed_new_default_categories(self) -> None:
+        """Backward-compatible alias for the default-template sync."""
+        self._sync_default_templates()

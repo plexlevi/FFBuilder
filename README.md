@@ -10,9 +10,10 @@ It has two modes: a simple converter (**Easy**) and a full editor with presets, 
 3. [Normal mode](#normal-mode)
 4. [Advanced — building your own FFmpeg commands](#advanced--building-your-own-ffmpeg-commands)
 5. [Hardware acceleration](#hardware-acceleration)
-6. [Command line options](#command-line-options)
-7. [Building from source](#building-from-source)
-8. [FAQ](#faq)
+6. [Menu bar and shortcuts](#menu-bar-and-shortcuts)
+7. [Command line options](#command-line-options)
+8. [Building from source](#building-from-source)
+9. [FAQ](#faq)
 
 ## Installation
 
@@ -54,8 +55,9 @@ It has two modes: a simple converter (**Easy**) and a full editor with presets, 
 
 ![FFBuilder Easy mode](docs/screenshots/easy-mode.png)
 
-Easy mode is a simple converter view. Click **Easy** in the top bar to switch to it (the settings are shared with Normal mode).
+Easy mode is a simple converter view. FFBuilder starts in **Easy** mode by default; click **Normal** in the top bar whenever you need the full editor (the settings are shared between both modes).
 
+- **Presets** selector at the top of the page lists every built-in and user preset by category. Picking a preset runs its FFmpeg command directly and locks the Easy inspector controls; click any format tile to return to the built-in Easy settings.
 1. **Load files** — drag & drop videos, audio or images anywhere onto the window, or click **Choose files**. Select a file in the list to load its metadata.
 2. **Pick a format tile** — MP4 (H.264), MP4 (H.265), MOV (ProRes), MKV, WebM (VP9), MP3, WAV, FLAC or Image.
    - **Image** outputs JPG/PNG/GIF/BMP/TIFF: choose the format in the **Codec** selector, adjust **Quality** (JPG) and scale the resolution between **10% and 400%** (100% by default, aspect ratio is always preserved). Audio and trimming are inactive for images.
@@ -106,7 +108,13 @@ The queue converts multiple files one after another with the active preset or cu
 - **New template** creates a preset; right-click a preset for **Edit**, **Duplicate**, **Move to folder...**, **Export** and **Delete**.
 - Right-click a category folder to create, rename or delete a category; presets can be dragged between categories.
 - Built-in **Images** presets convert JPG (high/compact), PNG, GIF, BMP and TIFF files (JPG, PNG, WebP, BMP and TIFF are also available as output formats).
-- Presets are stored in `~/Documents/FFBuilder/Templates/<Category>/*.json`.
+- Built-in preset categories:
+  - **Basic Video** / **Basic Audio** — everyday conversions: web 1080p/720p, vertical/square social crops, remux copy, high quality 1080p, 4K HEVC 10-bit, GIF; MP3 192/320, M4A AAC, WAV 48k/24, Opus, FLAC.
+  - **Professional** — ProRes 422 HQ / LT proxy / 4444 alpha, DNxHR HQX / LB proxy, HEVC 10-bit master, H.264 4K high quality, XDCAM HD422 50 Mbps MXF.
+  - **Video sound** — loudness normalization to -14 / -16 / -18 LUFS (video copied), EBU R128 -23 LUFS WAV, dialogue mono WAV, mute/strip audio, AC3 5.1, Apple/Chromecast compatible audio.
+  - **DAW** — stereo/mono 48k 24-bit WAV, 32-bit float WAV, all audio streams to WAVs, video copy + PCM MOV, ProRes guide, channel-layout preserving WAV, FLAC 48k/24.
+  - **Images** and **Fixes**.
+- Presets are stored in `~/Documents/FFBuilder/Templates/<Category>/*.json`. Newly added built-in presets are copied into existing installations automatically; deleted presets are not re-added.
 
 ### Log tab
 
@@ -168,7 +176,29 @@ ffmpeg -i {input} -i "/path/to/new_audio.wav" -map 0:v -map 1:a -c:v copy -c:a a
 Notes:
 
 - The command is split into arguments with shell-like syntax; paths with spaces are automatically quoted. Manual edits to a queued item are saved into that queue item, and new files added to the queue capture the current preset/command with their own input/output paths.
-- Easy mode uses its own curated built-in formats/options; user presets and custom commands are used in Normal mode.
+- Easy mode has its own curated format tiles/settings plus the **Presets** selector for any built-in or user preset; custom commands are edited in Normal mode.
+
+## Menu bar and shortcuts
+
+The application menu bar is shown in the system menu bar on macOS and at the top of the window on Windows.
+
+| Action | Shortcut |
+|---|---|
+| Open files | `Ctrl+O` (macOS: `Cmd+O`) |
+| Settings | `Ctrl+,` |
+| Quit | `Ctrl+Q` |
+| Copy command | `Ctrl+Shift+C` |
+| Easy mode / Normal mode | `Ctrl+1` / `Ctrl+2` |
+| Conversion / Queue / Presets / Log tab | `Ctrl+3` / `Ctrl+4` / `Ctrl+5` / `Ctrl+6` |
+| New preset | `Ctrl+N` |
+| Export selected preset | `Ctrl+Shift+E` |
+| Run / Convert | `F5` |
+| Add selected files to queue | `Ctrl+Alt+Q` |
+| Start queue | `Shift+F5` |
+| Stop | `Ctrl+Shift+X` |
+| Audio analysis | `Ctrl+Shift+L` |
+| Audio swap | `Ctrl+Alt+S` |
+| Visual editor | `Ctrl+Alt+V` |
 
 ## Hardware acceleration
 

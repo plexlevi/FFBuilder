@@ -1,0 +1,8 @@
+{
+  "name": "Web / Streaming -14 LUFS",
+  "desc": "Loudness normalization to -14 LUFS (TP -1 dB) for YouTube, Spotify and social. Video is copied; audio is AAC 256k stereo.",
+  "cmd": "ffmpeg -y -i {input} -map 0:v? -c:v copy {recode_audio: -c:a aac -b:a 256k -ar 48000 -ac 2 -af loudnorm=I=-14:TP=-1.0:LRA=11} -movflags +faststart {output}",
+  "output_suffix": "_lufs14",
+  "output_extension": "mp4",
+  "order": 20
+}

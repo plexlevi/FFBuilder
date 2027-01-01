@@ -1,0 +1,8 @@
+{
+  "name": "MP3 320 kbps",
+  "desc": "Maximum quality MP3 at 320 kbps, 44.1 kHz stereo.",
+  "cmd": "ffmpeg -y -i {input} -vn -c:a libmp3lame -b:a 320k -ar 44100 -ac 2 {output}",
+  "output_suffix": "_320",
+  "output_extension": "mp3",
+  "order": 21
+}

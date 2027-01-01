@@ -1,0 +1,8 @@
+{
+  "name": "Video copy + PCM 48k/24 audio (MOV)",
+  "desc": "Copies video unchanged and converts every audio track to 48 kHz/24-bit PCM in a MOV container for Nuendo/Pro Tools import.",
+  "cmd": "ffmpeg -y -i {input} -map 0:v? -c:v copy {recode_audio: -c:a pcm_s24le -ar 48000} -movflags +faststart {output}",
+  "output_suffix": "_pcm",
+  "output_extension": "mov",
+  "order": 24
+}

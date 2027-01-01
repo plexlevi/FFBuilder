@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QListWidget,
     QListWidgetItem,
+    QMenu,
     QProgressBar,
     QPushButton,
     QScrollArea,
@@ -229,6 +230,34 @@ class EasyPage(QWidget):
         outer = QVBoxLayout(self)
         outer.setContentsMargins(10, 8, 10, 6)
         outer.setSpacing(8)
+
+        # Preset selector (all built-in and user presets).
+        preset_row = QHBoxLayout()
+        preset_row.setContentsMargins(0, 0, 0, 0)
+        preset_row.setSpacing(6)
+        preset_row.addWidget(
+            self._source_label("Presets", "easyPresetsLabel", self)
+        )
+        self.preset_button = QToolButton(self)
+        self.preset_button.setObjectName("easyPresetButton")
+        self.preset_button.setPopupMode(
+            QToolButton.ToolButtonPopupMode.InstantPopup
+        )
+        self.preset_button.setToolButtonStyle(
+            Qt.ToolButtonStyle.ToolButtonTextOnly
+        )
+        self.preset_button.setMinimumWidth(220)
+        self.preset_button.setMaximumWidth(360)
+        self.preset_button.setSizePolicy(
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed
+        )
+        self.preset_button.setText(trs("Preset"))
+        self.preset_button.setToolTip(trs("Choose a preset"))
+        self.preset_menu = QMenu(self.preset_button)
+        self.preset_button.setMenu(self.preset_menu)
+        preset_row.addWidget(self.preset_button)
+        preset_row.addStretch(1)
+        outer.addLayout(preset_row)
 
         # Format tiles row (populated by set_format_tiles).
         self.tiles_layout = QHBoxLayout()
@@ -579,6 +608,37 @@ class EasyPage(QWidget):
 
     def current_preset_id(self) -> str:
         return self._current_preset_id
+
+    def clear_tile_selection(self) -> None:
+        """Uncheck every format tile (used when a custom preset is active)."""
+        self._tile_group.setExclusive(False)
+        for button in self._tile_buttons.values():
+            button.setChecked(False)
+        self._tile_group.setExclusive(True)
+
+    def set_custom_template_mode(self, enabled: bool) -> None:
+        """Disable the Easy inspector controls while a custom preset is active."""
+        if not enabled:
+            return
+        self.set_controls_enabled(
+            video_codec=False,
+            resolution=False,
+            quality=False,
+            fps=False,
+            target_bitrate=False,
+            speed=False,
+            profile=False,
+            audio_codec=False,
+            audio_bitrate=False,
+            channels=False,
+            sample_rate=False,
+            loudnorm=False,
+            audio_tracks=False,
+            trim_start=False,
+            trim_end=False,
+            full_length=False,
+            faststart=False,
+        )
 
     # ------------------------------------------------------------------ file list
 

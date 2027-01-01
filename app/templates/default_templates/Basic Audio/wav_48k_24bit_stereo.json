@@ -1,0 +1,8 @@
+{
+  "name": "WAV 48 kHz 24-bit Stereo",
+  "desc": "Uncompressed PCM audio for editing and archiving.",
+  "cmd": "ffmpeg -y -i {input} -vn -c:a pcm_s24le -ar 48000 -ac 2 {output}",
+  "output_suffix": "_48k24",
+  "output_extension": "wav",
+  "order": 23
+}

@@ -120,7 +120,7 @@ class SettingsDialog(QDialog):
         self.auto_start_queue_check.setChecked(
             bool(self._settings.get("auto_start_queue_after_conversion", True))
         )
-        self.auto_ebu_check.setChecked(bool(self._settings.get("auto_ebu_analysis", True)))
+        self.auto_ebu_check.setChecked(bool(self._settings.get("auto_ebu_analysis", False)))
         self.show_console_check.setChecked(bool(self._settings.get("show_ffmpeg_console", False)))
         self.auto_update_check.setChecked(bool(self._settings.get("auto_check_updates", True)))
         auto_delete = bool(self._settings.get("auto_delete_log", True))
@@ -137,15 +137,7 @@ class SettingsDialog(QDialog):
 
     def _request_layout_reset(self) -> None:
         self._reset_layout_requested = True
-        settings_manager.save_settings(
-            {
-                "splitter_main_horizontal": "320,820",
-                "splitter_main_vertical": "560,260",
-                "splitter_files_metadata": "300,240",
-                "splitter_templates_details": "260,260",
-                "window_size": "1140x760",
-            }
-        )
+        settings_manager.save_settings(settings_manager.default_layout_settings())
 
     def _populate_language_combo(self) -> None:
         self.language_combo.clear()

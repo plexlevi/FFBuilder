@@ -26,12 +26,12 @@ _DEFAULTS: dict = {
     "sound_on_success": True,
     "sound_on_error": True,
     "save_pane_sizes": True,
-    "window_size": "961x766",
-    "splitter_main_horizontal": "331,606",
-    "splitter_main_vertical": "529,147",
-    "splitter_conversion_vertical": "400,300",
-    "splitter_files_metadata": "133,349",
-    "splitter_templates_details": "253,72",
+    "window_size": "1107x866",
+    "splitter_main_horizontal": "720,360",
+    "splitter_main_vertical": "560,260",
+    "splitter_conversion_vertical": "520,320",
+    "splitter_files_metadata": "260,260",
+    "splitter_templates_details": "260,240",
     "auto_apply_last_preset": True,
     "last_used_preset_name": "",
     "last_open_dir": "",
@@ -43,7 +43,7 @@ _DEFAULTS: dict = {
     "auto_ebu_analysis": False,
     "show_ffmpeg_console": False,
     "auto_start_queue_after_conversion": True,
-    "ui_mode": "normal",
+    "ui_mode": "easy",
     "easy_last_preset": "",
     "easy_resolution": "original",
     "easy_quality": 60,
@@ -63,8 +63,35 @@ _DEFAULTS: dict = {
     "easy_full_length": True,
     "easy_trim_start": "00:00:00",
     "easy_trim_end": "00:00:00",
-    "easy_faststart": True
+    "easy_faststart": True,
+    "settings_schema": 2,
 }
+
+# Layout keys that can be restored to the factory defaults.
+_LAYOUT_DEFAULTS = (
+    "window_size",
+    "splitter_main_horizontal",
+    "splitter_main_vertical",
+    "splitter_conversion_vertical",
+    "splitter_files_metadata",
+    "splitter_templates_details",
+)
+
+# Values written by versions before schema 2; they are upgraded to the new
+# balanced default layout once, while custom user layouts are preserved.
+_LEGACY_LAYOUT_DEFAULTS: dict[str, str] = {
+    "window_size": "961x766",
+    "splitter_main_horizontal": "331,606",
+    "splitter_main_vertical": "529,147",
+    "splitter_conversion_vertical": "400,300",
+    "splitter_files_metadata": "133,349",
+    "splitter_templates_details": "253,72",
+}
+
+
+def default_layout_settings() -> dict:
+    """Return the factory default window geometry and splitter sizes."""
+    return {key: _DEFAULTS[key] for key in _LAYOUT_DEFAULTS}
 
 # In-memory cache: get_settings() is called very frequently (including from
 # trs() for every translated label), so avoid re-reading/parsing the JSON file
@@ -95,7 +122,30 @@ def _load_settings_file() -> dict:
         if _SETTINGS_PATH.exists():
             data = json.loads(_SETTINGS_PATH.read_text(encoding="utf-8"))
             if isinstance(data, dict):
-                return {**_DEFAULTS, **data}
+                merged = {**_DEFAULTS, **data}
+                try:
+                    schema = int(data.get("settings_schema", 1) or 1)
+                except (TypeError, ValueError):
+                    schema = 1
+                migrated = False
+                if schema < 2:
+                    merged["ui_mode"] = "easy"
+                    for key, old_value in _LEGACY_LAYOUT_DEFAULTS.items():
+                        if str(merged.get(key, "")) == old_value:
+                            merged[key] = _DEFAULTS[key]
+                    merged["settings_schema"] = 2
+                    migrated = True
+                if migrated:
+                    try:
+                        tmp_path = _SETTINGS_PATH.with_name(_SETTINGS_PATH.name + ".tmp")
+                        tmp_path.write_text(
+                            json.dumps(merged, ensure_ascii=False, indent=2),
+                            encoding="utf-8",
+                        )
+                        tmp_path.replace(_SETTINGS_PATH)
+                    except OSError:
+                        pass
+                return merged
         else:
             _ensure_settings_file()
     except Exception:

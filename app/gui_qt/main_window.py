@@ -27,10 +27,12 @@ from app.gui_qt.main_window_mixins import (
     EasyModeMixin,
     FileMetadataMixin,
     LogTabMixin,
+    MenuBarMixin,
     QueueFlowMixin,
     RunFlowMixin,
     ShellMixin,
     TemplateCategoryMixin,
+    MenuBarMixin,
     UiWiringMixin,
 )
 from app.gui_qt.main_window_parts import (
@@ -64,6 +66,7 @@ class MainWindow(
     RunFlowMixin,
     ShellMixin,
     TemplateCategoryMixin,
+    MenuBarMixin,
     QMainWindow,
 ):
     """Qt main window for FFBuilder."""
@@ -152,11 +155,12 @@ class MainWindow(
             )
         self._populate_output_formats()
         self._load_templates()
+        self._build_menu_bar()
         self._update_hardware_status()
         self._apply_saved_layout()
         self._refresh_command()
         self._apply_ui_mode(
-            str(settings_manager.get_settings().get("ui_mode", "normal")),
+            str(settings_manager.get_settings().get("ui_mode", "easy")),
             save=False,
         )
         self.installEventFilter(self)

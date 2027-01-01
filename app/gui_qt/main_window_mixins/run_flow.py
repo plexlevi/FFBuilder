@@ -398,10 +398,13 @@ class RunFlowMixin:
         dlg.exec()
         self._apply_saved_layout()
         if dlg.reset_layout_requested:
+            defaults = settings_manager.default_layout_settings()
+            def _sizes(key: str) -> list[int]:
+                return [int(part) for part in defaults[key].split(",")[:2]]
             if self.conversion_v_splitter.count() >= 2:
-                self.conversion_v_splitter.setSizes([400, 300])
-            self.files_meta_splitter.setSizes([200, 320])
-            self.templates_details_splitter.setSizes([300, 260])
+                self.conversion_v_splitter.setSizes(_sizes("splitter_conversion_vertical"))
+            self.files_meta_splitter.setSizes(_sizes("splitter_files_metadata"))
+            self.templates_details_splitter.setSizes(_sizes("splitter_templates_details"))
         self._refresh_output_path_from_input()
         self._refresh_command()
         self._refresh_queue_controls()

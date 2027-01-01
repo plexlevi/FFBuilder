@@ -1,0 +1,8 @@
+{
+  "name": "Surround AC3 5.1 (640k)",
+  "desc": "Extracts the first audio track as Dolby Digital 5.1 AC3, 640 kbps, 48 kHz.",
+  "cmd": "ffmpeg -y -i {input} -vn -map 0:a:0? -c:a ac3 -b:a 640k -ac 6 -ar 48000 {output}",
+  "output_suffix": "_51",
+  "output_extension": "ac3",
+  "order": 26
+}

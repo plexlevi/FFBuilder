@@ -1,0 +1,8 @@
+{
+  "name": "Opus 160 kbps (OGG)",
+  "desc": "Modern web-friendly Opus in OGG, 48 kHz stereo.",
+  "cmd": "ffmpeg -y -i {input} -vn -c:a libopus -b:a 160k -ar 48000 -ac 2 {output}",
+  "output_suffix": "",
+  "output_extension": "ogg",
+  "order": 24
+}

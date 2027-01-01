@@ -76,3 +76,33 @@ def test_new_default_category_seeded_only_once(tmp_path, monkeypatch):
     shutil.rmtree(user_dir / "Images")
     manager2 = tr.TemplateManager()
     assert "Images" not in manager2.categories()
+
+
+def test_new_default_file_in_existing_category_seeded_once(tmp_path, monkeypatch):
+    user_dir = tmp_path / "Templates"
+    default_dir = tmp_path / "default_templates"
+    (user_dir / "Basic").mkdir(parents=True)
+    (user_dir / "Basic" / "a.json").write_text(
+        json.dumps({"name": "A", "desc": "", "cmd": "ffmpeg", "order": 0}),
+        encoding="utf-8",
+    )
+    (default_dir / "Basic").mkdir(parents=True)
+    (default_dir / "Basic" / "a.json").write_text(
+        json.dumps({"name": "A default", "desc": "", "cmd": "ffmpeg", "order": 0}),
+        encoding="utf-8",
+    )
+    (default_dir / "Basic" / "b.json").write_text(
+        json.dumps({"name": "B new", "desc": "", "cmd": "ffmpeg", "order": 1}),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(tr, "_USER_DIR", user_dir)
+    monkeypatch.setattr(tr, "_DEFAULT_DIR", default_dir)
+
+    manager = tr.TemplateManager()
+    names = [t["name"] for t in manager.templates]
+    assert "A" in names and "B new" in names
+
+    (user_dir / "Basic" / "b.json").unlink()
+    manager2 = tr.TemplateManager()
+    names2 = [t["name"] for t in manager2.templates]
+    assert "B new" not in names2
