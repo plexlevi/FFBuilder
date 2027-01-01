@@ -369,6 +369,7 @@ class QueueFlowMixin:
                     output_path=output_path,
                     fallback_fmt=normalized_output_format(self.output_format_combo.currentText(), "mp4"),
                     ffprobe_bin=self._ffprobe_bin or "",
+                    ffmpeg_bin=self._ffmpeg_bin or "",
                 )
             elif is_current_template_tab:
                 # No template, current row on Template tab: take everything from UI.

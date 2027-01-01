@@ -166,6 +166,16 @@ FFBuilder does not hide FFmpeg — the command preview is always visible and edi
 | `{map_channel: -c:a pcm_s24le -ar 48000}` | Split every audio channel into a separate mono WAV file |
 | `{compat_audio}` | Convert all audio tracks to Apple/Chromecast-compatible formats (AAC stereo + AC3 surround, track titles/languages) |
 | `{compat_subs}` | Convert all subtitle tracks to `mov_text` with title/language metadata |
+| `{bitrate}` | Original video bitrate of the input (e.g. `-b:v {bitrate}` → `-b:v 4665k`); falls back to `5000k` if unavailable |
+| `{codec}` | H.264 encoder: GPU encoder when available (`h264_videotoolbox`, `h264_nvenc`, `h264_qsv`, `h264_amf`), otherwise `libx264` |
+| `{codec:hevc}` | HEVC encoder: GPU encoder when available (`hevc_*`), otherwise `libx265` |
+| `{codec:av1}` | AV1 encoder: GPU encoder when available (`av1_*`), otherwise `libsvtav1` |
+| `{codec:libx264}` | Explicit encoder name (no GPU substitution); any FFmpeg encoder name can be used |
+| `{burn_timecode[:position]}` | Burn a running HH:MM:SS:FF timecode (`top-left`, `top-center`, `top-right`) using the bundled font |
+| `{burn_subtitles}` | Burn a sidecar `.srt`/`.ass`/`.vtt` subtitle file with the same name into the video |
+| `{watermark_image}` | Path to the watermark PNG (`~/Documents/FFBuilder/watermark.png` or bundled default) |
+
+The **Timecode**, **Subtitle burn** and **Watermark** presets use `-c:v {codec} -b:v {bitrate}` so they keep the source video bitrate and automatically use the detected GPU encoder when possible (and fall back to `libx264` otherwise).
 
 **Example custom template:** convert to H.264/AAC MP4:
 

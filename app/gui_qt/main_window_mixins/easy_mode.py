@@ -1077,6 +1077,7 @@ class EasyModeMixin:
                     output_path=output_path,
                     fallback_fmt=fallback_fmt,
                     ffprobe_bin=self._ffprobe_bin or "",
+                    ffmpeg_bin=self._ffmpeg_bin or "",
                 )
                 params = command_size_estimator.parse_command_params(command)
                 total_bytes += command_size_estimator.estimate_output_bytes(params, info)
@@ -1162,6 +1163,7 @@ class EasyModeMixin:
                 output_path=output_path,
                 fallback_fmt=fallback_fmt,
                 ffprobe_bin=self._ffprobe_bin or "",
+                ffmpeg_bin=self._ffmpeg_bin or "",
             )
             command = cmd_macros.ensure_overwrite_flag(command)
             validation_error = validate_queue_snapshot(command, input_path, output_path)

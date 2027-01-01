@@ -134,3 +134,37 @@ def test_export_and_import_xml_roundtrip(tmp_path, monkeypatch):
         assert False, "expected ValueError"
     except ValueError:
         pass
+
+
+def test_unmodified_default_is_updated_but_user_edit_is_kept(tmp_path, monkeypatch):
+    user_dir = tmp_path / "Templates"
+    default_dir = tmp_path / "default_templates"
+    (user_dir / "Basic").mkdir(parents=True)
+    (default_dir / "Basic").mkdir(parents=True)
+
+    def write_both(name, desc):
+        data = {"name": name, "desc": desc, "cmd": "ffmpeg", "order": 0}
+        (user_dir / "Basic" / "a.json").write_text(json.dumps(data), encoding="utf-8")
+        (default_dir / "Basic" / "a.json").write_text(json.dumps(data), encoding="utf-8")
+
+    write_both("Old default", "old")
+    # Simulate legacy list marker from previous version.
+    (user_dir / ".seeded_default_templates").write_text(
+        json.dumps(["Basic/a.json"]), encoding="utf-8"
+    )
+    monkeypatch.setattr(tr, "_USER_DIR", user_dir)
+    monkeypatch.setattr(tr, "_DEFAULT_DIR", default_dir)
+
+    # New default version must replace the unmodified old built-in.
+    new_data = {"name": "New default", "desc": "new", "cmd": "ffmpeg", "order": 0}
+    (default_dir / "Basic" / "a.json").write_text(json.dumps(new_data), encoding="utf-8")
+    manager = tr.TemplateManager()
+    assert manager.templates[0]["name"] == "New default"
+
+    # User edit must survive later default changes.
+    user_data = {"name": "My edited", "desc": "mine", "cmd": "ffmpeg", "order": 0}
+    (user_dir / "Basic" / "a.json").write_text(json.dumps(user_data), encoding="utf-8")
+    later_data = {"name": "Later default", "desc": "later", "cmd": "ffmpeg", "order": 0}
+    (default_dir / "Basic" / "a.json").write_text(json.dumps(later_data), encoding="utf-8")
+    manager2 = tr.TemplateManager()
+    assert manager2.templates[0]["name"] == "My edited"

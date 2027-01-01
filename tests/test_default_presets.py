@@ -160,3 +160,81 @@ def test_burn_timecode_macro_uses_probed_fps_and_source_timecode(tmp_path, monke
     )
     assert "x=(w-text_w)/2:y=24" in cmd_center
     assert "fontsize=48" in cmd_center
+
+
+def test_overlay_presets_use_source_bitrate_and_hardware_codec():
+    base = DEFAULT_DIR
+    for rel in (
+        "Timecode/burn_timecode_top_left.json",
+        "Timecode/burn_timecode_top_center.json",
+        "Timecode/burn_timecode_top_right.json",
+        "Subtitles/burn_sidecar_subs_mp4.json",
+        "Watermark/watermark_bottom_right.json",
+        "Watermark/watermark_top_left.json",
+    ):
+        cmd = json.loads((base / rel).read_text(encoding="utf-8"))["cmd"]
+        assert "-c:v {codec}" in cmd, rel
+        assert "-b:v {bitrate}" in cmd, rel
+        assert "-crf" not in cmd, rel
+        assert "-preset" not in cmd, rel
+
+
+def test_bitrate_macro_probes_video_bitrate(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from app.domain import cmd_macros
+
+    video = tmp_path / "clip.mp4"
+    video.write_bytes(b"video")
+
+    def fake_run(args, **kwargs):
+        payload = {
+            "streams": [
+                {"codec_type": "video", "bit_rate": "4665000"},
+                {"codec_type": "audio", "bit_rate": "192000"},
+            ],
+            "format": {"bit_rate": "4857000"},
+        }
+        import json as _json
+        return SimpleNamespace(returncode=0, stdout=_json.dumps(payload), stderr="")
+
+    monkeypatch.setattr(cmd_macros.subprocess, "run", fake_run)
+    cmd = cmd_macros.expand_all(
+        "ffmpeg -i {input} -c:v libx264 -b:v {bitrate} {output}",
+        input_path=str(video),
+        output_path=str(tmp_path / "out.mp4"),
+        ffprobe_bin=str(tmp_path / "ffprobe"),
+    )
+    assert "-b:v 4665k" in cmd
+    assert "{bitrate}" not in cmd
+
+
+def test_codec_macro_uses_gpu_mapping_and_explicit_fallback(monkeypatch):
+    from app.domain import cmd_macros
+
+    monkeypatch.setattr(
+        cmd_macros,
+        "_codec_mapping",
+        lambda ffmpeg_bin="": {
+            "h264": "h264_videotoolbox",
+            "hevc": "hevc_videotoolbox",
+            "av1": "libsvtav1",
+        },
+    )
+    cmd = cmd_macros.expand_all(
+        "ffmpeg -i {input} -c:v {codec} -c:v {codec:hevc} -c:v {codec:av1} -c:v {codec:libx264} -c:v {codec:cpu} {output}",
+        input_path="in.mp4",
+        output_path="out.mp4",
+    )
+    assert "-c:v h264_videotoolbox" in cmd
+    assert "-c:v hevc_videotoolbox" in cmd
+    assert "-c:v libsvtav1" in cmd
+    assert "-c:v libx264" in cmd
+    assert "{codec" not in cmd
+
+    monkeypatch.setattr(
+        cmd_macros,
+        "_codec_mapping",
+        lambda ffmpeg_bin="": {"h264": "libx264", "hevc": "libx265", "av1": "libsvtav1"},
+    )
+    cpu_cmd = cmd_macros.expand_codec("{codec} {codec:hevc} {codec:av1}", "/fake/ffmpeg")
+    assert cpu_cmd == "libx264 libx265 libsvtav1"

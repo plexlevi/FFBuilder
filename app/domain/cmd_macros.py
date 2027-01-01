@@ -18,6 +18,9 @@ Támogatott tokenek:
     {burn_timecode[:pos]}     → futó HH:MM:SS:FF timecode beégetése (drawtext; pos: top-left,
                                 top-center, top-right, bottom-center, bottom-right)
     {watermark_image}         → vízjel PNG útvonala (~/Documents/FFBuilder/watermark.png vagy beépített)
+    {bitrate}                 → a bemeneti videó eredeti bitrátája (pl. 4665k)
+    {codec} / {codec:hevc} / {codec:av1} → GPU gyorsított encoder, ha elérhető, különben szoftveres
+                                (libx264 / libx265 / libsvtav1); explicit encoder is megadható
 """
 
 from __future__ import annotations
@@ -775,6 +778,202 @@ def expand_watermark_image(cmd: str) -> str:
     quoted = quote_if_needed(str(watermark_image_path()))
     return cmd.replace("{watermark_image}", quoted)
 
+
+_PROBE_BITRATE_CACHE: "OrderedDict[tuple[str, int, int], str]" = OrderedDict()
+_PROBE_BITRATE_CACHE_LIMIT = 64
+_CODEC_MAP_CACHE: dict[tuple[str, float], dict[str, str]] = {}
+_SOFTWARE_CODEC_MAP = {"h264": "libx264", "hevc": "libx265", "av1": "libsvtav1"}
+
+
+def _probe_video_bitrate(input_path: str, ffprobe_bin: str) -> str:
+    """Return the source video bitrate as an FFmpeg value (e.g. ``4665k``)."""
+    fallback = "5000k"
+    if not input_path or not ffprobe_bin:
+        return fallback
+    cache_key: tuple[str, int, int] | None = None
+    try:
+        st = os.stat(input_path)
+        cache_key = (input_path, int(st.st_mtime_ns), int(st.st_size))
+        cached = _PROBE_BITRATE_CACHE.get(cache_key)
+        if cached is not None:
+            _PROBE_BITRATE_CACHE.move_to_end(cache_key)
+            return cached
+    except OSError:
+        pass
+
+    bps: float | None = None
+    try:
+        result = subprocess.run(
+            [
+                ffprobe_bin,
+                "-v", "error",
+                "-show_entries",
+                "stream=codec_type,bit_rate:format=bit_rate,size,duration",
+                "-of", "json",
+                input_path,
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=15,
+        )
+        if result.returncode == 0:
+            payload = json.loads(result.stdout or "{}")
+            streams = payload.get("streams") or []
+            video_rates: list[float] = []
+            audio_rates: list[float] = []
+            for stream in streams:
+                if not isinstance(stream, dict):
+                    continue
+                raw = str(stream.get("bit_rate", "") or "").strip()
+                if not raw.isdigit():
+                    continue
+                value = float(raw)
+                if value <= 0:
+                    continue
+                if str(stream.get("codec_type", "")).lower() == "video":
+                    video_rates.append(value)
+                elif str(stream.get("codec_type", "")).lower() == "audio":
+                    audio_rates.append(value)
+            if video_rates:
+                bps = video_rates[0]
+            else:
+                fmt = payload.get("format") or {}
+                fmt_rate = str(fmt.get("bit_rate", "") or "").strip()
+                if fmt_rate.isdigit() and float(fmt_rate) > 0:
+                    total = float(fmt_rate)
+                    if audio_rates:
+                        total = max(1.0, total - sum(audio_rates))
+                    bps = total
+                else:
+                    size_raw = str(fmt.get("size", "") or "").strip()
+                    dur_raw = str(fmt.get("duration", "") or "").strip()
+                    try:
+                        size_val = float(size_raw)
+                        dur_val = float(dur_raw)
+                        if size_val > 0 and dur_val > 0:
+                            bps = max(1.0, (size_val * 8.0) / dur_val - sum(audio_rates))
+                    except ValueError:
+                        pass
+    except Exception:
+        bps = None
+
+    if bps is None or bps <= 0:
+        value_text = fallback
+    else:
+        value_text = f"{max(100, int(round(bps / 1000.0)))}k"
+
+    if cache_key is not None:
+        _PROBE_BITRATE_CACHE[cache_key] = value_text
+        _PROBE_BITRATE_CACHE.move_to_end(cache_key)
+        while len(_PROBE_BITRATE_CACHE) > _PROBE_BITRATE_CACHE_LIMIT:
+            _PROBE_BITRATE_CACHE.popitem(last=False)
+    return value_text
+
+
+def expand_bitrate(cmd: str, input_path: str, ffprobe_bin: str) -> str:
+    """Replace ``{bitrate}`` with the source video bitrate (e.g. ``4665k``)."""
+    if "{bitrate}" not in cmd:
+        return cmd
+    return cmd.replace("{bitrate}", _probe_video_bitrate(input_path, ffprobe_bin))
+
+
+def _detect_hardware_codecs(ffmpeg_bin: str) -> dict[str, str]:
+    """Return codec mapping using available GPU encoders with CPU fallback."""
+    mapping = dict(_SOFTWARE_CODEC_MAP)
+    if not ffmpeg_bin or not os.path.isfile(ffmpeg_bin):
+        return mapping
+    try:
+        from app.services.media.hardware_detector import (
+            HardwareDetector,
+            _get_available_encoders,
+        )
+
+        profile = HardwareDetector(ffmpeg_path=ffmpeg_bin).detect(probe_encoders=False)
+        available = _get_available_encoders(ffmpeg_bin)
+    except Exception:
+        return mapping
+    if not available:
+        return mapping
+
+    allowed_hwaccels = {"videotoolbox", "cuda", "qsv", "d3d11va"}
+    for option in profile.all_options:
+        if option.hwaccel not in allowed_hwaccels:
+            continue
+        used = False
+        if option.encoder_h264 and option.encoder_h264 in available:
+            mapping["h264"] = option.encoder_h264
+            used = True
+        if option.encoder_hevc and option.encoder_hevc in available:
+            mapping["hevc"] = option.encoder_hevc
+            used = True
+        if option.encoder_av1 and option.encoder_av1 in available:
+            mapping["av1"] = option.encoder_av1
+            used = True
+        if used:
+            break
+    return mapping
+
+
+def _codec_mapping(ffmpeg_bin: str = "") -> dict[str, str]:
+    binary = str(ffmpeg_bin or "").strip()
+    if not binary:
+        try:
+            from app.services.ffmpeg.manager import find_binaries
+
+            binary = find_binaries()[0] or ""
+        except Exception:
+            binary = ""
+    if not binary:
+        binary = shutil.which("ffmpeg") or ""
+    if not binary:
+        return dict(_SOFTWARE_CODEC_MAP)
+    try:
+        mtime = os.path.getmtime(binary)
+    except OSError:
+        mtime = 0.0
+    key = (binary, mtime)
+    cached = _CODEC_MAP_CACHE.get(key)
+    if cached is not None:
+        return dict(cached)
+    mapping = _detect_hardware_codecs(binary)
+    _CODEC_MAP_CACHE[key] = dict(mapping)
+    return dict(mapping)
+
+
+def expand_codec(cmd: str, ffmpeg_bin: str = "") -> str:
+    """Replace ``{codec}`` / ``{codec:hevc}`` / ``{codec:av1}`` placeholders."""
+    pattern = re.compile(r"\{codec(?:\s*:\s*([^}]+))?\}")
+    if not pattern.search(cmd):
+        return cmd
+    mapping = _codec_mapping(ffmpeg_bin)
+    explicit = {
+        "libx264", "libx265", "libsvtav1", "libaom-av1", "libvpx-vp9",
+        "prores_ks", "dnxhd", "mpeg2video", "copy", "gif", "mjpeg",
+    }
+    aliases = {
+        "h264": "h264", "avc": "h264", "x264": "h264", "h.264": "h264",
+        "hevc": "hevc", "h265": "hevc", "h.265": "hevc", "x265": "hevc",
+        "av1": "av1", "svtav1": "av1",
+    }
+
+    def _replace(match: re.Match) -> str:
+        spec = str(match.group(1) or "h264").strip().lower()
+        if spec in explicit:
+            return spec
+        if spec == "vp9":
+            return "libvpx-vp9"
+        if spec in ("prores", "prores_ks"):
+            return "prores_ks"
+        if spec in ("cpu", "software", "sw"):
+            return "libx264"
+        target = aliases.get(spec)
+        if target:
+            return mapping.get(target, _SOFTWARE_CODEC_MAP[target])
+        return mapping.get("h264", "libx264")
+
+    return pattern.sub(_replace, cmd)
+
 def expand_all(
     cmd: str,
     *,
@@ -782,6 +981,7 @@ def expand_all(
     output_path: str = "",
     fallback_fmt: str = "mp4",
     ffprobe_bin: str = "",
+    ffmpeg_bin: str = "",
 ) -> str:
     """Minden sablon-tokent felold a helyes sorrendben."""
     cmd = expand_input(cmd, input_path)
@@ -794,4 +994,6 @@ def expand_all(
     cmd = expand_burn_subtitles(cmd, input_path)
     cmd = expand_burn_timecode(cmd, input_path, ffprobe_bin)
     cmd = expand_watermark_image(cmd)
+    cmd = expand_bitrate(cmd, input_path, ffprobe_bin)
+    cmd = expand_codec(cmd, ffmpeg_bin)
     return ensure_overwrite_flag(cmd)

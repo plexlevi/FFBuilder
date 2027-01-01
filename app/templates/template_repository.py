@@ -36,6 +36,7 @@ Publikus API:
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import shutil
@@ -66,6 +67,32 @@ def _sanitize_dir(name: str) -> str:
     """Könyvtárnév-biztos szöveg (macOS + Windows kompatibilis)."""
     s = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", name).strip()
     return s or "Kategória"
+
+
+def _file_sha256(path: Path) -> str:
+    try:
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+    except OSError:
+        return ""
+
+
+def _template_content_hash(path: Path) -> str:
+    """Hash template content ignoring the runtime-managed ``order`` field."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(data, dict):
+            normalized = {
+                str(k): v
+                for k, v in data.items()
+                if str(k) != "order" and not str(k).startswith("_")
+            }
+            raw = json.dumps(
+                normalized, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+            )
+            return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+    except Exception:
+        pass
+    return _file_sha256(path)
 
 
 def _next_filepath(directory: Path, name: str, exclude: Path | None = None) -> Path:
@@ -444,46 +471,113 @@ class TemplateManager:
                 pass
 
     def _sync_default_templates(self) -> None:
-        """Copy newly added default templates into the user's template folder.
+        """Sync built-in default templates into the user's template folder.
 
-        A per-file marker tracks which default templates were already seeded.
-        This lets new built-in presets appear after an update while a template
-        or category the user deliberately deleted is not resurrected.
+        A hash marker tracks seeded default files:
+        - new default files are copied;
+        - an unmodified built-in preset is updated when its default changes;
+        - user-modified or deleted presets are never overwritten/resurrected.
         """
         if not self._default_dir.exists():
             return
         marker = self._user_dir / ".seeded_default_templates"
-        seeded: set[str] = set()
+        marker_data = None
         have_marker = marker.exists()
+        legacy_seeded: set[str] = set()
+        marker_changed = False
         if have_marker:
             try:
-                data = json.loads(marker.read_text(encoding="utf-8"))
-                if isinstance(data, list):
-                    seeded = {str(item) for item in data}
+                marker_data = json.loads(marker.read_text(encoding="utf-8"))
             except Exception:
-                seeded = set()
+                marker_data = None
+        if isinstance(marker_data, list):
+            # Old format: plain list of seeded relative paths. Migrate once,
+            # updating existing built-in presets to the current defaults.
+            legacy_seeded = {str(item) for item in marker_data}
+        hashes: dict[str, str] = {}
+        if isinstance(marker_data, dict):
+            hashes = {str(k): str(v) for k, v in marker_data.items()}
 
-        changed = False
+        default_files: dict[str, Path] = {}
         for src in sorted(self._default_dir.rglob("*.json")):
             try:
                 rel = src.relative_to(self._default_dir).as_posix()
             except ValueError:
                 continue
-            if rel in seeded:
-                continue
+            default_files[rel] = src
+
+        changed = False
+        for rel, src in default_files.items():
             dst = self._user_dir / src.relative_to(self._default_dir)
+            default_hash = _template_content_hash(src)
             try:
-                dst.parent.mkdir(parents=True, exist_ok=True)
-                if not dst.exists():
+                if rel in hashes:
+                    stored = hashes[rel]
+                    if stored in ("__user__", "__deleted__"):
+                        continue
+                    if not dst.exists():
+                        continue
+                    current_hash = _template_content_hash(dst)
+                    if current_hash == stored and current_hash != default_hash:
+                        dst.parent.mkdir(parents=True, exist_ok=True)
+                        shutil.copy2(src, dst)
+                        hashes[rel] = default_hash
+                        changed = True
+                        marker_changed = True
+                    elif current_hash != stored:
+                        # The user edited this preset: keep it forever.
+                        hashes[rel] = "__user__"
+                        marker_changed = True
+                    continue
+
+                if rel in legacy_seeded:
+                    if not dst.exists():
+                        hashes[rel] = "__deleted__"
+                        marker_changed = True
+                        continue
+                    current_hash = _template_content_hash(dst)
+                    if current_hash != default_hash:
+                        dst.parent.mkdir(parents=True, exist_ok=True)
+                        shutil.copy2(src, dst)
+                        changed = True
+                    hashes[rel] = default_hash
+                    marker_changed = True
+                    continue
+
+                # Brand new default file for this installation.
+                if dst.exists():
+                    if _template_content_hash(dst) == default_hash:
+                        hashes[rel] = default_hash
+                    else:
+                        hashes[rel] = "__user__"
+                    marker_changed = True
+                else:
+                    dst.parent.mkdir(parents=True, exist_ok=True)
                     shutil.copy2(src, dst)
+                    hashes[rel] = default_hash
                     changed = True
-                seeded.add(rel)
+                    marker_changed = True
             except Exception:
                 pass
-        if changed or not have_marker:
+
+        # On legacy migration, remove built-in defaults that no longer ship
+        # (e.g. a renamed/removed preset) instead of leaving stale entries.
+        if legacy_seeded:
+            for rel in sorted(legacy_seeded - set(default_files)):
+                if rel in ("__user__", "__deleted__"):
+                    continue
+                target = self._user_dir / rel
+                try:
+                    if target.is_file():
+                        target.unlink()
+                except OSError:
+                    pass
+                marker_changed = True
+
+        if changed or marker_changed or not have_marker:
             try:
                 marker.write_text(
-                    json.dumps(sorted(seeded), ensure_ascii=False, indent=2),
+                    json.dumps(hashes, ensure_ascii=False, indent=2, sort_keys=True),
                     encoding="utf-8",
                 )
             except Exception:

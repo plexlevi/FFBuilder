@@ -293,6 +293,7 @@ class RunFlowMixin:
                     output_path=output_path,
                     fallback_fmt=fallback_fmt,
                     ffprobe_bin=self._ffprobe_bin or "",
+                    ffmpeg_bin=self._ffmpeg_bin or "",
                 )
 
         self._set_command_text(cmd_macros.ensure_overwrite_flag(cmd))

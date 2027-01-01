@@ -43,6 +43,7 @@ def expand_template_command(
     output_path: str,
     fallback_fmt: str,
     ffprobe_bin: str,
+    ffmpeg_bin: str = "",
 ) -> str:
     return cmd_macros.expand_all(
         str(template.get("cmd", "") or ""),
@@ -50,6 +51,7 @@ def expand_template_command(
         output_path=output_path,
         fallback_fmt=fallback_fmt,
         ffprobe_bin=ffprobe_bin,
+        ffmpeg_bin=ffmpeg_bin,
     )
 
 
