@@ -21,8 +21,9 @@ FFBuilder combines a friendly **Easy mode** with a full **Normal mode** editor, 
 11. [Settings](Settings.md) — every option in the Settings dialog and where data is stored.
 12. [Menu & Shortcuts](Menu-and-Shortcuts.md) — complete menu reference and keyboard shortcuts.
 13. [Building from Source](Building-from-Source.md) — macOS/Windows builds, release automation, tests.
-14. [Troubleshooting](Troubleshooting.md) — common problems and fixes.
-15. [FAQ](FAQ.md) — quick answers.
+14. [Content Aspect Ratio Detection](Content-Aspect-Ratio.md) — detect real AR / crop filter for pillarbox/letterbox videos.
+15. [Troubleshooting](Troubleshooting.md) — common problems and fixes.
+16. [FAQ](FAQ.md) — quick answers.
 
 ## Key concepts
 

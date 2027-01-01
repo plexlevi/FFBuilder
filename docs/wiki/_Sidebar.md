@@ -10,6 +10,7 @@
   - [Images](Images.md)
   - [Overlays](Overlays.md)
   - [Audio Tools](Audio-Tools.md)
+  - [Content Aspect Ratio](Content-Aspect-Ratio.md)
 - **Power user**
   - [Commands & Placeholders](Advanced-Commands.md)
   - [Hardware & FFmpeg](Hardware-and-FFmpeg.md)

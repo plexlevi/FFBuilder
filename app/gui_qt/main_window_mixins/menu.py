@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import QUrl
+from PySide6.QtCore import Qt, QUrl
 from PySide6.QtGui import QAction, QDesktopServices, QKeySequence
-from PySide6.QtWidgets import QMessageBox
+from PySide6.QtWidgets import QApplication, QMessageBox
 
 from app.gui_qt.main_window_parts import is_process_running
 from app.shared import settings as settings_manager
@@ -256,6 +256,12 @@ class MenuBarMixin:
             QKeySequence("Ctrl+Alt+V"),
             name="visual_editor",
         )
+        self._menu_action(
+            tools_menu,
+            "Detect content aspect ratio...",
+            self._detect_content_aspect_ratio,
+            name="content_aspect",
+        )
         tools_menu.addSeparator()
         self._menu_action(
             tools_menu,
@@ -450,6 +456,52 @@ class MenuBarMixin:
 
     def _menu_start_queue(self) -> None:
         self._start_queue()
+
+    def _detect_content_aspect_ratio(self) -> None:
+        from app.services.media.content_aspect import detect_content_aspect
+
+        paths = self._selected_media_paths()
+        if not paths:
+            QMessageBox.information(
+                self,
+                trs("Detect content aspect ratio"),
+                trs("Select a video file first."),
+            )
+            return
+
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        lines: list[str] = []
+        try:
+            for path in paths:
+                try:
+                    r = detect_content_aspect(
+                        path,
+                        ffmpeg_bin=self._ffmpeg_bin or "",
+                        ffprobe_bin=self._ffprobe_bin or "",
+                    )
+                    bars = r["bars"]
+                    lines.append(
+                        f"{r['filename']}\n"
+                        f"  Source: {r['source_width']}x{r['source_height']}\n"
+                        f"  Content: {r['content_width']}x{r['content_height']} "
+                        f"at x={r['content_x']} y={r['content_y']}\n"
+                        f"  Bars: L{bars['left']} R{bars['right']} "
+                        f"T{bars['top']} B{bars['bottom']} ({r['method']})\n"
+                        f"  Real AR: {r['aspect']:.4f}  ({r['ratio']})\n"
+                        f"  Crop filter: {r['crop_filter']}"
+                    )
+                except Exception as exc:
+                    lines.append(f"{Path(path).name}\n  Error: {exc}")
+        finally:
+            QApplication.restoreOverrideCursor()
+
+        box = QMessageBox(self)
+        box.setWindowTitle(trs("Content aspect ratio"))
+        box.setIcon(QMessageBox.Icon.Information)
+        box.setTextFormat(Qt.TextFormat.PlainText)
+        box.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        box.setText("\n\n".join(lines))
+        box.exec()
 
     def _show_ffmpeg_build_info(self) -> None:
         from app.services.ffmpeg.manager import ffmpeg_capabilities, find_binaries

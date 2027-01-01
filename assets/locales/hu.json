@@ -600,5 +600,9 @@
   "Full build: all optional filters are available.": "Teljes build: minden opcionális szűrő elérhető.",
   "unknown": "ismeretlen",
   "Architecture": "Architektúra",
-  "This FFmpeg binary is Intel-only and runs through Rosetta. Install the full native FFmpeg build for macOS 28 compatibility.": "Ez az FFmpeg bináris csak Intelre készült, és Rosetta fordítással fut. Telepítsd a teljes natív FFmpeg buildet a macOS 28 kompatibilitáshoz."
+  "This FFmpeg binary is Intel-only and runs through Rosetta. Install the full native FFmpeg build for macOS 28 compatibility.": "Ez az FFmpeg bináris csak Intelre készült, és Rosetta fordítással fut. Telepítsd a teljes natív FFmpeg buildet a macOS 28 kompatibilitáshoz.",
+  "Detect content aspect ratio...": "Tartalom képarányának felismerése...",
+  "Detect content aspect ratio": "Tartalom képarányának felismerése",
+  "Content aspect ratio": "Tartalom képaránya",
+  "Select a video file first.": "Először válassz ki egy videófájlt."
 }

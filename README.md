@@ -101,6 +101,7 @@ The complete manual lives in the **[Wiki](docs/wiki/Home.md)**:
 - [Images](docs/wiki/Images.md)
 - [Overlays: Timecode, Subtitles, Watermark](docs/wiki/Overlays.md)
 - [Audio Tools](docs/wiki/Audio-Tools.md)
+- [Content Aspect Ratio Detection](docs/wiki/Content-Aspect-Ratio.md)
 - [Advanced: Commands & Placeholders](docs/wiki/Advanced-Commands.md)
 - [Hardware & FFmpeg](docs/wiki/Hardware-and-FFmpeg.md)
 - [Settings](docs/wiki/Settings.md)

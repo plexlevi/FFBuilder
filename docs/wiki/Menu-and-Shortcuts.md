@@ -57,6 +57,7 @@ The menu bar appears in the macOS system menu bar at the top of the screen and a
 | Audio analysis | `Ctrl+Shift+L` | Analyze selected file(s) or open analysis dialog |
 | Audio swap... | `Ctrl+Alt+S` | Open Audio swap dialog for selected video(s) |
 | Visual editor... | `Ctrl+Alt+V` | Open visual FFmpeg parameter editor |
+| Detect content aspect ratio... | — | Detect visible content rectangle/real aspect ratio of selected video(s) with black or blurred bars |
 | FFmpeg build information... | — | Show active FFmpeg path/version/architecture + filter availability (`zscale`, `subtitles`, `drawtext`) |
 | Install full FFmpeg build... | — | Download/install a full native FFmpeg build into `~/Documents/FFBuilder/binaries/` |
 | Check for updates... | — | Manual update check |
