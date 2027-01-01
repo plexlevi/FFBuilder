@@ -59,6 +59,12 @@ The editable command preview shows the exact FFmpeg command for the selected inp
 
 The Visual editor builds an FFmpeg command from parameter rows grouped by sections. Tick a parameter to enable it, set its value, and the command preview updates live. Press the `?` button next to a parameter for built-in help/examples; **Default state** resets the editor.
 
+**FFBuilder variables in the Visual editor:**
+- In the **`-c:v`** codec dropdown, the top options are `{codec}`, `{codec:hevc}`, `{codec:av1}`, `{codec:prores}`, `{codec:dnxhd}` and `{codec:cpu}`. They are kept as variables in the generated command, so the actual encoder is chosen automatically from the active FFmpeg build when running (GPU encoder if available, otherwise software fallback).
+- In bitrate fields (**`-b:v`**, `-maxrate`, `-bufsize`, `-minrate`), the `{bitrate}` example chip/placeholder inserts the source video's bitrate — resolved separately for each input file at run/queue time.
+- Clicking a `{codec...}` / `{bitrate}` example chip in the `?` help dialog fills the field with the variable.
+- Any other explicit codec value already present in a command is preserved in the dropdown instead of being lost when opening the editor.
+
 You can open the Visual editor:
 - from the Conversion tab button, or
 - inside the preset editor (to generate a command and save it as a preset).

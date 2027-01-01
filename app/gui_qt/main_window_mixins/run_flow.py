@@ -304,11 +304,22 @@ class RunFlowMixin:
         if hasattr(self, "_update_menu_states"):
             self._update_menu_states()
 
+    def _resolve_runtime_macros(self, command: str, input_path: str = "") -> str:
+        """Expand ``{codec}`` / ``{bitrate}`` for the given (or current) input."""
+        path = input_path or str(self.current_file_info.get("path", "") or "")
+        return cmd_macros.expand_runtime(
+            command,
+            path,
+            ffprobe_bin=self._ffprobe_bin or "",
+            ffmpeg_bin=self._ffmpeg_bin or "",
+        )
+
     def _prepare_run_command(self, command: str) -> str | None:
         """Normalize ``-y`` and resolve an existing output file before running."""
         command = cmd_macros.ensure_overwrite_flag(command).strip()
         if not command:
             return None
+        command = self._resolve_runtime_macros(command)
         self._set_command_text(command)
 
         output_path = extract_command_output_path(command) or self.output_path_line.text().strip()
@@ -460,6 +471,7 @@ class RunFlowMixin:
     def _validate_current_preview_command(self) -> None:
         command = self.command_preview.toPlainText().strip()
         input_path = str(self.current_file_info.get("path", "") or "")
+        command = self._resolve_runtime_macros(command, input_path)
         output_path = self.output_path_line.text().strip()
         if not output_path and input_path:
             suffix = ""

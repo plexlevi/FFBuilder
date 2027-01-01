@@ -51,6 +51,17 @@ def _quote_if_needed(s: str) -> str:
     return cmd_macros.quote_if_needed(s)
 
 
+def _set_combo_value(combo: QComboBox, value: str) -> None:
+    """Select *value* in a combo, adding it first if it is not listed yet."""
+    text = str(value or "")
+    index = combo.findText(text)
+    if index < 0 and text:
+        combo.addItem(text)
+        index = combo.findText(text)
+    if index >= 0:
+        combo.setCurrentIndex(index)
+
+
 class _ComboBoxWheelGuard(QObject):
     """Block accidental wheel value changes but keep parent scrolling working."""
 
@@ -350,7 +361,9 @@ class _ParamHelpDialog(QDialog):
 
     def _fill_and_close(self, value: str) -> None:
         if self._editor is not None:
-            if hasattr(self._editor, "setText"):
+            if isinstance(self._editor, QComboBox):
+                _set_combo_value(self._editor, value)
+            elif hasattr(self._editor, "setText"):
                 self._editor.setText(value)  # type: ignore[attr-defined]
             elif hasattr(self._editor, "setCurrentText"):
                 self._editor.setCurrentText(value)  # type: ignore[attr-defined]
@@ -749,10 +762,10 @@ class VisualEditorWidget(QWidget):
                     value = tokens[i + 1]
                     widget = self._param_inputs.get(token)
                     if widget is not None:
-                        if ptype == "combo":
-                            widget.setCurrentText(value)  # type: ignore[attr-defined]
-                        else:
-                            widget.setText(value)  # type: ignore[attr-defined]
+                        if ptype == "combo" and isinstance(widget, QComboBox):
+                            _set_combo_value(widget, value)
+                        elif ptype == "entry" and isinstance(widget, QLineEdit):
+                            widget.setText(value)
                     i += 2
                     continue
 

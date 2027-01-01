@@ -384,6 +384,7 @@ class QueueFlowMixin:
                 continue
 
             command = cmd_macros.ensure_overwrite_flag(command)
+            command = self._resolve_runtime_macros(command, input_path)
 
             if not output_path and input_path:
                 suffix = ""
@@ -783,6 +784,7 @@ class QueueFlowMixin:
 
     def _start_queue_item(self, queue_item: _ConversionQueueItem) -> None:
         queue_item.command = cmd_macros.ensure_overwrite_flag(queue_item.command)
+        queue_item.command = self._resolve_runtime_macros(queue_item.command, queue_item.input_path)
         validation_error = validate_queue_snapshot(queue_item.command, queue_item.input_path, queue_item.output_path)
         if validation_error:
             invalid_result = apply_invalid_queue_item_state(queue_item, validation_error)

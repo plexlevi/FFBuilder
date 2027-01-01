@@ -975,6 +975,23 @@ def expand_codec(cmd: str, ffmpeg_bin: str = "") -> str:
 
     return pattern.sub(_replace, cmd)
 
+def expand_runtime(
+    cmd: str,
+    input_path: str,
+    *,
+    ffprobe_bin: str = "",
+    ffmpeg_bin: str = "",
+) -> str:
+    """Resolve run-time placeholders (``{bitrate}``, ``{codec}``) for a command.
+
+    Used for manually edited / Visual-editor commands that contain variables but
+    may be executed directly or queued without going through ``expand_all``.
+    """
+    cmd = expand_bitrate(cmd, input_path, ffprobe_bin)
+    cmd = expand_codec(cmd, ffmpeg_bin)
+    return cmd
+
+
 def expand_all(
     cmd: str,
     *,

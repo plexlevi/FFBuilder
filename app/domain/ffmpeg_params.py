@@ -135,6 +135,9 @@ PARAM_SECTIONS = [
                 "type": "combo",
                 "default": "libx264",
                 "options": [
+                    # FFBuilder placeholders (auto GPU encoder with CPU fallback)
+                    "{codec}", "{codec:hevc}", "{codec:av1}",
+                    "{codec:prores}", "{codec:dnxhd}", "{codec:cpu}",
                     "copy", "libx264", "libx265", "libvpx-vp9",
                     "libaom-av1", "prores_ks", "dnxhd",
                     "mpeg4", "libxvid", "huffyuv", "ffv1",
@@ -147,6 +150,7 @@ PARAM_SECTIONS = [
                     # Intel QuickSync
                     "h264_qsv", "hevc_qsv", "av1_qsv",
                 ],
+                "examples": ["{codec}", "{codec:hevc}", "{codec:av1}", "{codec:prores}"],
                 "enabled_default": True,
             },
             {
@@ -170,16 +174,16 @@ PARAM_SECTIONS = [
                 "key": "-b:v",
                 "type": "entry",
                 "default": "",
-                "placeholder": "pl. 5000k  vagy  8M",
-                "examples": ["500k", "1000k", "3000k", "5000k", "8M", "15M"],
+                "placeholder": "pl. 5000k, 8M  vagy  {bitrate}",
+                "examples": ["{bitrate}", "500k", "1000k", "3000k", "5000k", "8M", "15M"],
                 "enabled_default": False,
             },
             {
                 "key": "-maxrate",
                 "type": "entry",
                 "default": "",
-                "placeholder": "pl. 10M",
-                "examples": ["3M", "5M", "8M", "10M"],
+                "placeholder": "pl. 10M  vagy  {bitrate}",
+                "examples": ["{bitrate}", "3M", "5M", "8M", "10M"],
                 "enabled_default": False,
             },
             {
@@ -264,8 +268,8 @@ PARAM_SECTIONS = [
                 "key": "-bufsize",
                 "type": "entry",
                 "default": "",
-                "placeholder": "pl. 10M  vagy  20000k",
-                "examples": ["5M", "10M", "20M", "20000k"],
+                "placeholder": "pl. 10M, 20000k  vagy  {bitrate}",
+                "examples": ["{bitrate}", "5M", "10M", "20M", "20000k"],
                 "enabled_default": False,
             },
             {
@@ -309,7 +313,8 @@ PARAM_SECTIONS = [
                 "key": "-minrate",
                 "type": "entry",
                 "default": "",
-                "placeholder": "pl. 2M  vagy  1000k",
+                "placeholder": "pl. 2M, 1000k  vagy  {bitrate}",
+                "examples": ["{bitrate}", "2M", "1000k"],
                 "enabled_default": False,
             },
             {

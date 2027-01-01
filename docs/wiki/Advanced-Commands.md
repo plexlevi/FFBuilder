@@ -65,6 +65,8 @@ Hardware detection is performed once per FFmpeg binary (cached by path + mtime):
 
 The active `ffmpeg` binary path is passed to expansion from the app (Normal/Easy/queue); the Visual/Preset editor uses the same active binary. Use `{codec:libx264}` when you explicitly want software encoding.
 
+In the Visual editor, `{codec}` / `{codec:hevc}` / `{codec:av1}` / `{codec:prores}` / `{codec:dnxhd}` / `{codec:cpu}` are selectable in the `-c:v` dropdown, and `{bitrate}` is available as an example chip in `-b:v` (and the other bitrate fields). Commands containing these variables are resolved per input file when they are run or added to the queue.
+
 > Hardware encoders use `-b:v`/bitrate-oriented controls, not libx264-specific `-crf`/`-preset` flags. The overlay presets use `-b:v {bitrate}` so they work with both software and GPU encoders.
 
 ## Examples
