@@ -75,7 +75,6 @@ class CropCanvas(QWidget):
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        self.setCursor(Qt.CursorShape.CrossCursor)
 
     # -- public API ---------------------------------------------------------
     @property
@@ -186,27 +185,12 @@ class CropCanvas(QWidget):
                 return "e"
         return None
 
-    @staticmethod
-    def _cursor_for_handle(handle: str):
-        return {
-            "nw": Qt.CursorShape.SizeFDiagCursor,
-            "se": Qt.CursorShape.SizeFDiagCursor,
-            "ne": Qt.CursorShape.SizeBDiagCursor,
-            "sw": Qt.CursorShape.SizeBDiagCursor,
-            "n": Qt.CursorShape.SizeVerCursor,
-            "s": Qt.CursorShape.SizeVerCursor,
-            "e": Qt.CursorShape.SizeHorCursor,
-            "w": Qt.CursorShape.SizeHorCursor,
-        }.get(handle, Qt.CursorShape.CrossCursor)
-
-    def _update_hover_cursor(self, pos: QPointF) -> None:
-        handle = self._handle_at(pos)
-        if handle is not None:
-            self.setCursor(self._cursor_for_handle(handle))
-        elif self._crop_widget_rect().contains(pos):
-            self.setCursor(Qt.CursorShape.SizeAllCursor)
-        else:
-            self.setCursor(Qt.CursorShape.CrossCursor)
+    def _update_hover_cursor(self, _pos: QPointF) -> None:
+        # Deliberately do not call QWidget.setCursor()/setOverrideCursor():
+        # on macOS 27 with some Qt builds that path crashes in
+        # QImage::toCGImage()/CGImageCreate while creating the cursor bitmap.
+        # Handle hit-testing still works via _handle_at() on mouse press.
+        return
 
     # -- mouse / keyboard interaction --------------------------------------
     def mousePressEvent(self, event) -> None:  # noqa: N802
@@ -224,7 +208,6 @@ class CropCanvas(QWidget):
             self._active_handle = handle
         elif self._crop_widget_rect().contains(pos):
             self._drag_mode = "move"
-            self.setCursor(Qt.CursorShape.ClosedHandCursor)
         else:
             self._drag_mode = "new"
             self._new_anchor = QPointF(pos)
