@@ -871,6 +871,16 @@ def _probe_video_bitrate(input_path: str, ffprobe_bin: str) -> str:
     return value_text
 
 
+def invalidate_bitrate_cache(input_path: str = "") -> None:
+    """Drop cached bitrate values for *input_path* (or all files if empty)."""
+    path = str(input_path or "")
+    if not path:
+        _PROBE_BITRATE_CACHE.clear()
+        return
+    for key in [key for key in _PROBE_BITRATE_CACHE if key[0] == path]:
+        _PROBE_BITRATE_CACHE.pop(key, None)
+
+
 def expand_bitrate(cmd: str, input_path: str, ffprobe_bin: str) -> str:
     """Replace ``{bitrate}`` with the source video bitrate (e.g. ``4665k``)."""
     if "{bitrate}" not in cmd:

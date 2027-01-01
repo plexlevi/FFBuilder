@@ -115,6 +115,19 @@ class UiWiringMixin:
         self.presets_label.setProperty("_i18n_text", "Presets")
         self._ui.filesHeaderLayout.addWidget(self.presets_label)
         self._ui.filesHeaderLayout.addWidget(self.preset_button)
+        self.recalculate_button = QPushButton(trs("Recalculate"), self._ui.leftPaneWidget)
+        self.recalculate_button.setObjectName("recalculateButton")
+        self.recalculate_button.setProperty("_i18n_text", "Recalculate")
+        self.recalculate_button.setProperty(
+            "_i18n_toolTip",
+            "Recalculate the selected preset values for the current video.",
+        )
+        self.recalculate_button.setToolTip(
+            trs("Recalculate the selected preset values for the current video.")
+        )
+        self.recalculate_button.setAutoDefault(False)
+        self.recalculate_button.clicked.connect(self._recalculate_preset_for_current_video)
+        self._ui.filesHeaderLayout.addWidget(self.recalculate_button)
 
         # Output settings belong below the command preview.
         self._ui.verticalLayout_5.removeWidget(self._ui.outputGroupBox)

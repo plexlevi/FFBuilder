@@ -23,6 +23,7 @@ A **preset** (also called a template) is a named FFmpeg command with placeholder
 
 - **Normal mode:** **Presets** button in the files header, or Presets tab double-click.
 - **Easy mode:** **Presets** dropdown at the top of the Easy page; selecting a custom preset drives the command and locks the Easy inspector controls.
+- **Recalculate** button right next to the preset selector re-evaluates the active preset for the currently selected video (fresh `{codec}` / `{bitrate}` values, custom template expansion and Easy bitrate model).
 - The last used preset is remembered; enable/disable auto-apply in **Settings → Preset behavior → Automatically apply last used preset**.
 
 ## Preset editor

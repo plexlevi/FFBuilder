@@ -192,6 +192,151 @@ class TemplateCategoryMixin:
             button.setText(elided)
             button.setToolTip(tooltip)
 
+    def _recalculate_easy_bitrate_for_selected(self, preset) -> None:
+        """Recompute the quality-derived bitrate using the selected video."""
+        if not (
+            getattr(preset, "supports_quality", False)
+            and getattr(preset, "supports_bitrate", False)
+            and self._easy_is_derived_bitrate()
+        ):
+            return
+        from app.gui_qt.easy import estimate_quality_bitrate_kbps, resolution_height
+
+        info = self.current_file_info or {}
+        _w, source_h = self._parse_resolution(info.get("resolution", ""))
+        if source_h <= 0:
+            source_h = int(self._easy_effective_height() or 0)
+        res_h = resolution_height(self.easy_page.current_resolution())
+        if res_h > 0 and source_h > 0:
+            effective_h = min(source_h, res_h)
+        else:
+            effective_h = res_h or source_h or 1080
+        fps_opt = str(self.easy_page.current_fps() or "original")
+        fps = 0.0
+        if fps_opt != "original":
+            try:
+                fps = float(fps_opt)
+            except (TypeError, ValueError):
+                fps = 0.0
+        if fps <= 0:
+            raw_fps = str(info.get("fps", "") or "").strip()
+            fps = self._parse_fps(raw_fps) if raw_fps else self._easy_reference_fps()
+        kbps = estimate_quality_bitrate_kbps(
+            preset,
+            self.easy_page.current_quality(),
+            float(effective_h),
+            fps,
+        )
+        if kbps > 0:
+            self.easy_page.set_bitrate_kbps(kbps)
+            self._easy_bitrate_derived = True
+            settings_manager.save_settings({"easy_video_bitrate": str(kbps)})
+
+    def _recalculate_preset_for_current_video(self) -> None:
+        """Re-evaluate the active preset/command values for the selected video."""
+        from app.domain import cmd_macros
+
+        current_path = str(
+            (getattr(self, "current_file_info", None) or {}).get("path", "") or ""
+        )
+        if not current_path:
+            self._set_status(trs("Select a video first."), 2500)
+            return
+
+        # Force a fresh {bitrate} probe even if an older value is cached.
+        cmd_macros.invalidate_bitrate_cache(current_path)
+
+        active = getattr(self, "_active_preset", None) or {}
+        easy_preset_id = str(active.get("_easy_preset_id", "") or "")
+        if easy_preset_id:
+            from app.gui_qt.easy import preset_by_id
+
+            preset = preset_by_id(easy_preset_id)
+            self._command_manual = False
+            self._recalculate_easy_bitrate_for_selected(preset)
+            self._easy_apply_preset(preset)
+            if getattr(self, "_ui_mode", "normal") == "easy" and hasattr(self, "_sync_easy_state"):
+                self._sync_easy_state()
+            self._set_status(
+                trs("Preset values recalculated for the selected video."), 2500
+            )
+            return
+
+        if getattr(self, "_ui_mode", "normal") == "easy":
+            if getattr(self, "_easy_custom_template", None) is not None:
+                self._command_manual = False
+                self._refresh_easy_custom_template()
+                if hasattr(self, "_sync_easy_state"):
+                    self._sync_easy_state()
+                self._set_status(
+                    trs("Preset values recalculated for the selected video."), 2500
+                )
+                return
+            from app.gui_qt.easy import preset_by_id
+
+            preset = preset_by_id(self.easy_page.current_preset_id())
+            self._command_manual = False
+            self._recalculate_easy_bitrate_for_selected(preset)
+            self._easy_apply_preset(preset)
+            if hasattr(self, "_sync_easy_state"):
+                self._sync_easy_state()
+            self._set_status(
+                trs("Preset values recalculated for the selected video."), 2500
+            )
+            return
+
+        # Normal mode: re-apply the selected preset (fresh template expansion)
+        # or resolve placeholders in the current manual/default command.
+        template = self._active_template()
+        if template is not None:
+            self._command_manual = False
+            idx = getattr(self, "_current_template_idx", None)
+            templates = getattr(self._template_manager, "templates", [])
+            if idx is not None and 0 <= int(idx) < len(templates):
+                self._current_template_idx = int(idx)
+                self._apply_template()
+            else:
+                if getattr(self, "current_file_info", None):
+                    from app.gui_qt.main_window_parts import (
+                        set_line_edit_text_at_start,
+                        template_output_suffix,
+                    )
+
+                    set_line_edit_text_at_start(
+                        self.output_path_line,
+                        self._compute_output_path(
+                            current_path, template_output_suffix(template)
+                        ),
+                    )
+                self._refresh_command()
+                self._update_command_mode_visual()
+                self._update_preset_button_text()
+        elif getattr(self, "_command_manual", False):
+            command = self.command_preview.toPlainText().strip()
+            if command:
+                output_path = self.output_path_line.text().strip()
+                fallback_fmt = (
+                    str(self.output_format_combo.currentText()).strip() or "mp4"
+                )
+                resolved = cmd_macros.expand_all(
+                    command,
+                    input_path=current_path,
+                    output_path=output_path,
+                    fallback_fmt=fallback_fmt,
+                    ffprobe_bin=self._ffprobe_bin or "",
+                    ffmpeg_bin=self._ffmpeg_bin or "",
+                )
+                self._set_command_text(cmd_macros.ensure_overwrite_flag(resolved))
+                self._command_input_snapshot = current_path
+                self._command_output_snapshot = output_path
+                self._update_command_mode_visual()
+        else:
+            self._refresh_command()
+
+        self._set_status(
+            trs("Preset values recalculated for the selected video."), 2500
+        )
+
     def _on_preset_menu_triggered(self, action) -> None:
         global_idx = action.data()
         if global_idx is None:

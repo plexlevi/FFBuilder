@@ -191,6 +191,9 @@ class EasyModeMixin:
         self.easy_page.preset_menu.triggered.connect(
             self._on_easy_preset_menu_triggered
         )
+        self.easy_page.recalculate_requested.connect(
+            self._recalculate_preset_for_current_video
+        )
         self._easy_last_output_dir = ""
         self._easy_syncing_controls = False
         current_bitrate = self.easy_page.current_target_bitrate()

@@ -40,6 +40,8 @@ The **Presets** button in the files header opens the category → preset menu of
 - updates output container/extension and output path,
 - remembers it as last used preset (when *Automatically apply last used preset* is enabled).
 
+Right next to the preset button is **Recalculate**: it re-applies/rebuilds the selected preset for the currently selected video, re-probing `{bitrate}` and re-detecting `{codec}` (and updates the output path). If no preset is active but the command was edited manually, it resolves any placeholders in that command for the selected video.
+
 You can also select presets in the **Presets** tab and double-click one to apply it.
 
 ### Command preview

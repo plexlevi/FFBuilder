@@ -151,6 +151,7 @@ class _EasySection(QFrame):
 
 class EasyPage(QWidget):
     tile_selected = Signal(str)
+    recalculate_requested = Signal()
     file_selected = Signal(int)
     files_selected = Signal(list)
     files_reordered = Signal(list)
@@ -256,6 +257,22 @@ class EasyPage(QWidget):
         self.preset_menu = QMenu(self.preset_button)
         self.preset_button.setMenu(self.preset_menu)
         preset_row.addWidget(self.preset_button)
+        self.recalculate_button = QToolButton(self)
+        self.recalculate_button.setObjectName("easyRecalculateButton")
+        self.recalculate_button.setToolButtonStyle(
+            Qt.ToolButtonStyle.ToolButtonTextOnly
+        )
+        self.recalculate_button.setText(trs("Recalculate"))
+        self.recalculate_button.setProperty("_i18n_text", "Recalculate")
+        self.recalculate_button.setToolTip(
+            trs("Recalculate the selected preset values for the current video.")
+        )
+        self.recalculate_button.setProperty(
+            "_i18n_toolTip",
+            "Recalculate the selected preset values for the current video.",
+        )
+        self.recalculate_button.clicked.connect(self.recalculate_requested.emit)
+        preset_row.addWidget(self.recalculate_button)
         preset_row.addStretch(1)
         outer.addLayout(preset_row)
 
@@ -1174,6 +1191,7 @@ class EasyPage(QWidget):
 
         self.browse_button.setEnabled(not running)
         self.clear_button.setEnabled(not running and self._has_files)
+        self.recalculate_button.setEnabled(not running)
         self.browse_output_button.setEnabled(not running)
         for button in self._tile_buttons.values():
             button.setEnabled(not running)

@@ -612,5 +612,9 @@
   "Insert crop": "Crop beillesztése",
   "Crop inserted into command": "Crop beillesztve a parancsba",
   "No command to edit.": "Nincs szerkeszthető parancs.",
-  "No crop filter available.": "Nem áll rendelkezésre crop filter."
+  "No crop filter available.": "Nem áll rendelkezésre crop filter.",
+  "Recalculate": "Újraszámolás",
+  "Recalculate the selected preset values for the current video.": "A kiválasztott preset értékeinek újraszámolása az aktuális videóra.",
+  "Preset values recalculated for the selected video.": "A preset értékei újraszámolva a kiválasztott videóra.",
+  "Select a video first.": "Előbb válassz ki egy videót."
 }

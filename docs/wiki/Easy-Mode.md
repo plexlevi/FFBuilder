@@ -6,7 +6,7 @@ Easy mode is the default startup view: a focused converter with format tiles, li
 
 ## Layout
 
-- **Presets selector** (top) — choose any built-in or user preset by category (same list as Normal mode).
+- **Presets selector** (top) — choose any built-in or user preset by category (same list as Normal mode); the **Recalculate** button next to it recomputes the preset values for the selected video.
 - **Format tiles** — MP4 (H.264), MP4 (H.265), MOV (ProRes), MKV (H.264), WebM (VP9), MP3, WAV, FLAC and **Image**.
 - **Files panel** — drag & drop files, **Choose files**, **Delete**. Rows show thumbnail, filename, size, resolution, codec and duration.
 - **Inspector** — collapsible sections: Video, Audio, Time / Trim, Output.
@@ -85,6 +85,10 @@ The **Presets** dropdown at the top lists all categories and presets. Picking a 
 - shows `Custom preset: <name>` in the footer.
 
 Click any format tile to return to the Easy built-in settings.
+
+**Recalculate** next to the Presets button re-evaluates the active preset for the current selected video:
+- custom presets: re-expands their command/placeholders (`{codec}`, `{bitrate}`, etc.) and refreshes output path and estimated size;
+- built-in Easy presets: recomputes the quality-derived target bitrate from the selected video's resolution/FPS and rebuilds the command/estimate.
 
 ## Converting
 
