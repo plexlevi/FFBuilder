@@ -37,12 +37,13 @@ class _InstallerThread(QThread):
     brew_signal: Signal = Signal()
     finished_signal: Signal = Signal(dict)
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, *, force_full: bool = False):
         super().__init__(parent)
         self._ask_event = threading.Event()
         self._ask_result = False
         self._brew_event = threading.Event()
         self._brew_result = False
+        self._force_full = bool(force_full)
 
     def answer_ask(self, result: bool) -> None:
         self._ask_result = result
@@ -70,7 +71,10 @@ class _InstallerThread(QThread):
 
         try:
             result = ensure_ffmpeg_with_callbacks(
-                log=log, ask=ask, open_terminal_brew=open_terminal_brew
+                log=log,
+                ask=ask,
+                open_terminal_brew=open_terminal_brew,
+                force_full=self._force_full,
             )
         except Exception as exc:
             result = {"ffmpeg": None, "ffprobe": None, "error": str(exc)}
@@ -79,9 +83,14 @@ class _InstallerThread(QThread):
 
 
 class FFmpegInstallerDialog(QDialog):
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, *, force_full: bool = False):
         super().__init__(parent)
-        self.setWindowTitle(trs("FFmpeg installer"))
+        self._force_full = bool(force_full)
+        self.setWindowTitle(
+            trs("Install full FFmpeg build")
+            if self._force_full
+            else trs("FFmpeg installer")
+        )
         self.resize(760, 500)
         self.result_data: dict = {"ffmpeg": None, "ffprobe": None, "error": trs("Not started")}
         self._thread: _InstallerThread | None = None
@@ -169,7 +178,7 @@ class FFmpegInstallerDialog(QDialog):
         self.progress.setVisible(True)
         self._log(trs("Starting installation..."))
 
-        self._thread = _InstallerThread(self)
+        self._thread = _InstallerThread(self, force_full=self._force_full)
         self._thread.log_signal.connect(self._log)
         self._thread.ask_signal.connect(self._on_ask)
         self._thread.brew_signal.connect(self._on_brew)
@@ -184,8 +193,8 @@ class FFmpegInstallerDialog(QDialog):
             super().closeEvent(event)
 
 
-def run_ffmpeg_installer_dialog(parent=None) -> dict:
-    dlg = FFmpegInstallerDialog(parent=parent)
+def run_ffmpeg_installer_dialog(parent=None, *, force_full: bool = False) -> dict:
+    dlg = FFmpegInstallerDialog(parent=parent, force_full=force_full)
     # Auto-start the installation as soon as the dialog is shown.
     QTimer.singleShot(0, dlg._run_install)
     dlg.exec()

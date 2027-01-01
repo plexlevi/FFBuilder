@@ -259,6 +259,19 @@ class MenuBarMixin:
         tools_menu.addSeparator()
         self._menu_action(
             tools_menu,
+            "FFmpeg build information...",
+            self._show_ffmpeg_build_info,
+            name="ffmpeg_info",
+        )
+        self._menu_action(
+            tools_menu,
+            "Install full FFmpeg build...",
+            self._install_full_ffmpeg_build,
+            name="ffmpeg_full",
+        )
+        tools_menu.addSeparator()
+        self._menu_action(
+            tools_menu,
             "Check for updates...",
             self.check_for_updates_manual,
             name="check_updates",
@@ -437,6 +450,50 @@ class MenuBarMixin:
 
     def _menu_start_queue(self) -> None:
         self._start_queue()
+
+    def _show_ffmpeg_build_info(self) -> None:
+        from app.services.ffmpeg.manager import ffmpeg_capabilities, find_binaries
+
+        ffmpeg = getattr(self, "_ffmpeg_bin", None) or find_binaries()[0]
+        if not ffmpeg:
+            QMessageBox.warning(
+                self, trs("FFmpeg missing"), trs("FFmpeg is not installed.")
+            )
+            return
+        caps = ffmpeg_capabilities(ffmpeg)
+
+        def _mark(ok: bool) -> str:
+            return "✓" if ok else "✗"
+
+        lines = [
+            f"<b>ffmpeg:</b> {ffmpeg}",
+            f"<b>{trs('Version')}:</b> {caps.get('version', '')}",
+            f"<b>zscale (HDR → SDR):</b> {_mark(bool(caps.get('zscale')))}",
+            f"<b>subtitles / libass (burn-in):</b> {_mark(bool(caps.get('subtitles')))}",
+        ]
+        missing = caps.get("missing", [])
+        if missing:
+            lines.append(
+                "<br>"
+                + trs(
+                    "This FFmpeg build is missing: {var}. Some HDR / subtitle presets will not work. Use Tools → Install full FFmpeg build."
+                ).replace("{var}", ", ".join(str(m) for m in missing), 1)
+            )
+        else:
+            lines.append("<br>" + trs("Full build: all optional filters are available."))
+        QMessageBox.information(
+            self, trs("FFmpeg build information"), "<br>".join(lines)
+        )
+
+    def _install_full_ffmpeg_build(self) -> None:
+        from app.gui_qt.dialogs.ffmpeg_installer_dialog import (
+            run_ffmpeg_installer_dialog,
+        )
+
+        result = run_ffmpeg_installer_dialog(self, force_full=True)
+        if result.get("ffmpeg") and result.get("ffprobe"):
+            self.refresh_binary_paths(result.get("ffmpeg"), result.get("ffprobe"))
+            self._update_menu_states()
 
     def _show_about_dialog(self) -> None:
         QMessageBox.about(

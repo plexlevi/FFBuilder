@@ -48,11 +48,13 @@ BIN_DIR = APP_DIR / "binaries" / _PLATFORM_FOLDER
 
 _EXE = ".exe" if _PLATFORM == "Windows" else ""
 
-# Letöltési URL-ek (fallback)
+# Letöltési URL-ek (fallback) — teljes statikus buildek, hogy a libass
+# (feliratégetés) és a zimg/zscale (HDR -> SDR) is elérhető legyen.
 _DOWNLOAD_URLS = {
     "Darwin": {
-        "ffmpeg":  "https://evermeet.cx/ffmpeg/ffmpeg-7.1.zip",
-        "ffprobe": "https://evermeet.cx/ffmpeg/ffprobe-7.1.zip",
+        # evermeet.cx static build: libass + zimg included
+        "ffmpeg":  "https://evermeet.cx/ffmpeg/ffmpeg-9.1.zip",
+        "ffprobe": "https://evermeet.cx/ffmpeg/ffprobe-9.1.zip",
     },
     "Linux": {
         # Statikus build – amd64
@@ -60,13 +62,14 @@ _DOWNLOAD_URLS = {
         "ffprobe": None,  # A tar.xz mindkét binárist tartalmazza
     },
     "Windows": {
-        # gyan.dev essentials build
-        "ffmpeg":  "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip",
+        # BtbN full GPL build (libass + zimg included; zip, Python-ból kicsomagolható)
+        "ffmpeg":  "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip",
         "ffprobe": None,  # Szintén együtt van a zip-ben
     },
 }
 
 _BINARY_CACHE: tuple[str | None, str | None] | None = None
+_CAPABILITY_CACHE: dict[tuple[str, float], dict] = {}
 
 
 # ---------------------------------------------------------------------------
@@ -205,6 +208,97 @@ def _known_binary_locations(name: str) -> list[str]:
     if _PLATFORM == "Windows":
         return _windows_known_binary_locations(name)
     return []
+
+
+# ---------------------------------------------------------------------------
+# FFmpeg build képességek
+# ---------------------------------------------------------------------------
+
+REQUIRED_FULL_FILTERS = ("zscale", "subtitles")
+
+
+def ffmpeg_capabilities(ffmpeg_bin: str | None) -> dict:
+    """Return version and optional filter capabilities of an FFmpeg binary.
+
+    Detects the filters used by the full-build presets (``zscale`` for HDR
+    tone-mapping and ``subtitles``/libass for burning in subtitles).
+    """
+    if not ffmpeg_bin or not os.path.isfile(ffmpeg_bin):
+        return {
+            "path": ffmpeg_bin or "",
+            "version": "",
+            "filters": set(),
+            "zscale": False,
+            "subtitles": False,
+            "full": False,
+            "missing": list(REQUIRED_FULL_FILTERS),
+        }
+    try:
+        mtime = os.path.getmtime(ffmpeg_bin)
+    except OSError:
+        mtime = 0.0
+    cache_key = (str(ffmpeg_bin), mtime)
+    cached = _CAPABILITY_CACHE.get(cache_key)
+    if cached is not None:
+        return {**cached, "filters": set(cached.get("filters", set())), "missing": list(cached.get("missing", []))}
+
+    filters: set[str] = set()
+    try:
+        proc = subprocess.run(
+            [ffmpeg_bin, "-hide_banner", "-filters"],
+            capture_output=True,
+            text=True,
+            timeout=20,
+            check=False,
+        )
+        output = (proc.stdout or "") + "\n" + (proc.stderr or "")
+        started = False
+        for line in output.splitlines():
+            stripped = line.strip()
+            if stripped.startswith("------"):
+                started = True
+                continue
+            if not started:
+                continue
+            parts = stripped.split()
+            if len(parts) >= 2 and parts[0] and all(ch in "TSBANV|." for ch in parts[0]):
+                filters.add(parts[1])
+    except Exception:
+        pass
+
+    version = ""
+    try:
+        proc = subprocess.run(
+            [ffmpeg_bin, "-hide_banner", "-version"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+        for line in (proc.stdout or proc.stderr or "").splitlines():
+            if line.strip().lower().startswith("ffmpeg version"):
+                version = line.strip()
+                break
+    except Exception:
+        pass
+
+    missing = [name for name in REQUIRED_FULL_FILTERS if name not in filters]
+    info = {
+        "path": str(ffmpeg_bin),
+        "version": version,
+        "filters": filters,
+        "zscale": "zscale" in filters,
+        "subtitles": "subtitles" in filters,
+        "full": not missing,
+        "missing": missing,
+    }
+    _CAPABILITY_CACHE[cache_key] = info
+    return {**info, "filters": set(filters), "missing": list(missing)}
+
+
+def missing_ffmpeg_filters(ffmpeg_bin: str | None) -> list[str]:
+    """Return optional filters missing from *ffmpeg_bin*."""
+    return list(ffmpeg_capabilities(ffmpeg_bin).get("missing", []))
 
 
 # ---------------------------------------------------------------------------
@@ -361,7 +455,7 @@ def _install_windows(log=None) -> bool:
 
     managers = [
         ("winget", ["winget", "install", "--id", "Gyan.FFmpeg", "-e", "--silent"]),
-        ("choco",  ["choco",  "install", "ffmpeg", "-y"]),
+        ("choco",  ["choco",  "install", "ffmpeg-full", "-y"]),
         ("scoop",  ["scoop",  "install", "ffmpeg"]),
     ]
     for name, cmd in managers:
@@ -555,8 +649,12 @@ def ensure_ffmpeg() -> dict:
             clear_binary_cache()
             ffmpeg, ffprobe = find_binaries(refresh=True)
             if ffmpeg and ffprobe:
-                _print_result(ffmpeg, ffprobe)
-                return {"ffmpeg": ffmpeg, "ffprobe": ffprobe}
+                missing = missing_ffmpeg_filters(ffmpeg)
+                if not missing:
+                    _print_result(ffmpeg, ffprobe)
+                    return {"ffmpeg": ffmpeg, "ffprobe": ffprobe}
+                print(f"  ⚠ Missing optional filters: {', '.join(missing)}")
+                print("  A full static build will be downloaded instead.")
         print("  Package manager install failed.\n")
     else:
         print("  Skipped.\n")
@@ -582,7 +680,9 @@ def ensure_ffmpeg() -> dict:
     return {"ffmpeg": None, "ffprobe": None, "error": msg}
 
 
-def ensure_ffmpeg_with_callbacks(log, ask, open_terminal_brew=None) -> dict:
+def ensure_ffmpeg_with_callbacks(
+    log, ask, open_terminal_brew=None, *, force_full: bool = False
+) -> dict:
     """
     UI-barát FFmpeg telepítés.
 
@@ -590,13 +690,37 @@ def ensure_ffmpeg_with_callbacks(log, ask, open_terminal_brew=None) -> dict:
         log: callable(str) -> None
         ask: callable(str) -> bool  (igen/nem kérdés)
         open_terminal_brew: callable() -> bool  (GUI terminál megnyitás Homebrew-hoz)
+        force_full: ha True, a saját binaries mappába tölti le a teljes
+            statikus buildet (libass + zimg), akkor is, ha rendszer-FFmpeg már van.
     """
     ffmpeg, ffprobe = find_binaries()
     if ffmpeg and ffprobe:
+        missing = missing_ffmpeg_filters(ffmpeg)
         log("✓ FFmpeg already available.")
         log(f"  ffmpeg  -> {ffmpeg}")
         log(f"  ffprobe -> {ffprobe}")
-        return {"ffmpeg": ffmpeg, "ffprobe": ffprobe}
+        if missing:
+            log(f"  ⚠ Missing optional filters: {', '.join(missing)}")
+        if not force_full:
+            return {"ffmpeg": ffmpeg, "ffprobe": ffprobe}
+        log("  Downloading a full static FFmpeg build into the app's binaries folder...")
+        log("--- Full FFmpeg build download ---")
+        log(f"Destination: {BIN_DIR}")
+        if _download_binaries_with_log(log):
+            clear_binary_cache()
+            new_ffmpeg, new_ffprobe = find_binaries(refresh=True)
+            if new_ffmpeg and new_ffprobe:
+                new_missing = missing_ffmpeg_filters(new_ffmpeg)
+                if not new_missing:
+                    log("✓ Full FFmpeg build downloaded and ready.")
+                else:
+                    log(f"  ⚠ Still missing filters: {', '.join(new_missing)}")
+                log(f"  ffmpeg  -> {new_ffmpeg}")
+                log(f"  ffprobe -> {new_ffprobe}")
+                return {"ffmpeg": new_ffmpeg, "ffprobe": new_ffprobe}
+        msg = "Full FFmpeg build download failed."
+        log(f"✗ {msg}")
+        return {"ffmpeg": None, "ffprobe": None, "error": msg}
 
     log("FFmpeg not found.")
     log(f"Install directory: {BIN_DIR}")
@@ -608,13 +732,17 @@ def ensure_ffmpeg_with_callbacks(log, ask, open_terminal_brew=None) -> dict:
         clear_binary_cache()
         ffmpeg, ffprobe = find_binaries(refresh=True)
         if ffmpeg and ffprobe:
-            log(f"  ffmpeg  -> {ffmpeg}")
-            log(f"  ffprobe -> {ffprobe}")
-            return {"ffmpeg": ffmpeg, "ffprobe": ffprobe}
+            missing = missing_ffmpeg_filters(ffmpeg)
+            if not missing:
+                log(f"  ffmpeg  -> {ffmpeg}")
+                log(f"  ffprobe -> {ffprobe}")
+                return {"ffmpeg": ffmpeg, "ffprobe": ffprobe}
+            log(f"  ⚠ Missing optional filters: {', '.join(missing)}")
+            log("  A full static build will be downloaded instead.")
     log("  Package manager install failed.")
     log("")
 
-    log("--- Step 2: Binary download ---")
+    log("--- Step 2: Binary download (full static build) ---")
     log(f"Destination: {BIN_DIR}")
     if ask("Letöltjük az FFmpeg binárisokat?"):
         if _download_binaries_with_log(log):

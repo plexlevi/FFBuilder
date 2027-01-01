@@ -588,5 +588,14 @@
   "Import presets...": "Presetek importálása...",
   "Import presets": "Presetek importálása",
   "Import error": "Importálási hiba",
-  "Imported presets: {var}": "Importált presetek: {var}"
+  "Imported presets: {var}": "Importált presetek: {var}",
+  "FFmpeg build information...": "FFmpeg build információ...",
+  "FFmpeg build information": "FFmpeg build információ",
+  "Install full FFmpeg build...": "Teljes FFmpeg build telepítése...",
+  "Install full FFmpeg build": "Teljes FFmpeg build telepítése",
+  "FFmpeg is not installed.": "Az FFmpeg nincs telepítve.",
+  "Version": "Verzió",
+  "FFmpeg version": "FFmpeg verzió",
+  "This FFmpeg build is missing: {var}. Some HDR / subtitle presets will not work. Use Tools → Install full FFmpeg build.": "Ebből az FFmpeg buildből hiányzik: {var}. Egyes HDR / feliratos presetek nem fognak működni. Használd az Eszközök → Teljes FFmpeg build telepítése menüpontot.",
+  "Full build: all optional filters are available.": "Teljes build: minden opcionális szűrő elérhető."
 }
