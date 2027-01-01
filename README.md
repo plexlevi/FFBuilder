@@ -57,7 +57,8 @@ It has two modes: a simple converter (**Easy**) and a full editor with presets, 
 Easy mode is a simple converter view. Click **Easy** in the top bar to switch to it (the settings are shared with Normal mode).
 
 1. **Load files** — drag & drop videos, audio or images anywhere onto the window, or click **Choose files**. Select a file in the list to load its metadata.
-2. **Pick a format tile** — MP4 (H.264), MP4 (H.265), MOV (ProRes), MKV, WebM (VP9), MP3, M4A, WAV or FLAC.
+2. **Pick a format tile** — MP4 (H.264), MP4 (H.265), MOV (ProRes), MKV, WebM (VP9), MP3, WAV, FLAC or Image.
+   - **Image** outputs JPG/PNG/GIF/BMP/TIFF: choose the format in the **Codec** selector, adjust **Quality** (JPG) and scale the resolution between **10% and 400%** (100% by default, aspect ratio is always preserved). Audio and trimming are inactive for images.
 3. **Adjust settings** in the right inspector. Labels show the opened file's metadata in parentheses, e.g. `Codec (H264)`, `Resolution (1280x720)`, `FPS (25)`, `Target bitrate (504 kb/s)`, `Audio codec (AAC)`, `Sample rate (48000 Hz)`.
    - **Video:** Codec, Resolution (Original / 4K / 1080p / 720p / 480p / 360p), FPS, Quality slider, Target bitrate, Speed, Profile.
    - **Audio:** Audio codec, Bitrate, Channels, Sample rate, Volume (-18 LUFS normalization), Audio tracks.

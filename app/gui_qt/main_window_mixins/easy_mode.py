@@ -120,6 +120,11 @@ class EasyModeMixin:
         except (TypeError, ValueError):
             quality = 60
         self.easy_page.set_quality(quality)
+        try:
+            image_scale = int(settings.get("easy_image_scale", 100))
+        except (TypeError, ValueError):
+            image_scale = 100
+        self.easy_page.set_image_scale(image_scale)
         self.easy_page.set_checkbox("loudnorm", bool(settings.get("easy_loudnorm", False)))
         self.easy_page.set_checkbox(
             "full_length", bool(settings.get("easy_full_length", True))
@@ -141,6 +146,7 @@ class EasyModeMixin:
         self.easy_page.browse_requested.connect(self._on_easy_browse_files)
         self.easy_page.delete_requested.connect(self._on_easy_delete_rows)
         self.easy_page.resolution_changed.connect(self._on_easy_resolution_changed)
+        self.easy_page.image_scale_changed.connect(self._on_easy_image_scale_changed)
         self.easy_page.quality_changed.connect(self._on_easy_quality_changed)
         self.easy_page.fps_changed.connect(self._on_easy_fps_changed)
         self.easy_page.video_codec_changed.connect(self._on_easy_video_codec_changed)
@@ -460,8 +466,20 @@ class EasyModeMixin:
     # ------------------------------------------------------------------ control handlers
 
     def _on_easy_tile_selected(self, tile_id: str) -> None:
-        preset = preset_by_id(tile_preset_id(tile_id))
+        if tile_id == "image":
+            current = preset_by_id(self.easy_page.current_preset_id())
+            if current.is_image:
+                preset = current
+            else:
+                saved = preset_by_id(
+                    settings_manager.get_settings().get("easy_last_image_format", "jpg")
+                )
+                preset = saved if saved.is_image else preset_by_id("jpg")
+        else:
+            preset = preset_by_id(tile_preset_id(tile_id))
         settings_manager.save_settings({"easy_last_preset": preset.id})
+        if preset.is_image:
+            settings_manager.save_settings({"easy_last_image_format": preset.id})
         self._easy_apply_preset(preset)
 
     def _on_easy_resolution_changed(self, data: str) -> None:
@@ -503,9 +521,15 @@ class EasyModeMixin:
         new_preset = preset_for_codec(current, codec_id)
         if new_preset.id != current.id:
             settings_manager.save_settings({"easy_last_preset": new_preset.id})
+            if new_preset.is_image:
+                settings_manager.save_settings({"easy_last_image_format": new_preset.id})
             self._easy_apply_preset(new_preset)
         else:
             self._reapply_easy_preset_if_active()
+
+    def _on_easy_image_scale_changed(self, value: int) -> None:
+        settings_manager.save_settings({"easy_image_scale": int(value)})
+        self._reapply_easy_preset_if_active()
 
     def _on_easy_target_bitrate_changed(self, data: str) -> None:
         settings_manager.save_settings({"easy_video_bitrate": data})
@@ -637,6 +661,7 @@ class EasyModeMixin:
             trim_start="" if full_length else page.current_trim_start(),
             trim_end="" if full_length else page.current_trim_end(),
             faststart=page.current_faststart(),
+            image_scale_percent=page.current_image_scale(),
         )
 
     @staticmethod
@@ -653,6 +678,16 @@ class EasyModeMixin:
             return "ProRes (CPU)"
         if codec_id == "vp9":
             return "VP9 (CPU)"
+        if codec_id == "jpg":
+            return "JPG"
+        if codec_id == "png":
+            return "PNG"
+        if codec_id == "gif":
+            return "GIF"
+        if codec_id == "bmp":
+            return "BMP"
+        if codec_id == "tiff":
+            return "TIFF"
         return codec_id.upper()
 
     def _sync_easy_dynamic_combos(self, preset, target: EasyEncodingTarget) -> None:
@@ -696,7 +731,7 @@ class EasyModeMixin:
         is_audio = preset.kind in ("mp3", "wav", "flac")
         has_audio_section = preset.is_video or is_audio
         self.easy_page.set_controls_enabled(
-            video_codec=preset.is_video,
+            video_codec=preset.is_video or is_image,
             resolution=preset.is_video or is_image,
             fps=preset.is_video,
             quality=preset.supports_quality,
@@ -717,6 +752,9 @@ class EasyModeMixin:
 
     def _easy_apply_preset(self, preset) -> None:
         self.easy_page.set_current_preset(preset.id)
+        self.easy_page.set_resolution_mode(preset.is_image)
+        if preset.is_image:
+            settings_manager.save_settings({"easy_last_image_format": preset.id})
         target = self._easy_encoding_target()
         self._sync_easy_dynamic_combos(preset, target)
         # When the preset (codec) changes and a numeric target bitrate is set,

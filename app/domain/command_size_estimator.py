@@ -151,6 +151,17 @@ def _eval_scale_dim(token: str, src_w: int, src_h: int) -> int | None:
         limit = int(match.group(1))
         ref = src_h if match.group(2) == "ih" else src_w
         return min(limit, ref)
+    # Percentage scale form: trunc(iw*0.5/2)*2 / trunc(ih*1.5/2)*2
+    match = re.match(
+        r"trunc\(\s*(iw|ih)\s*\*\s*([0-9.]+)\s*/\s*2\s*\)\s*\*\s*2", raw_lower
+    )
+    if match:
+        ref = src_w if match.group(1) == "iw" else src_h
+        try:
+            factor = float(match.group(2))
+        except ValueError:
+            return None
+        return max(2, int(round(ref * factor / 2.0)) * 2)
     return None
 
 

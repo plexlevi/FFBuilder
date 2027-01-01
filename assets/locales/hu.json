@@ -549,5 +549,6 @@
   "TIFF (image, lossless)": "TIFF (kép, veszteségmentes)",
   "Lossless TIFF image.": "Veszteségmentes TIFF kép.",
   "— (image)": "— (kép)",
-  "Image conversion (CPU)": "Képkonverzió (CPU)"
+  "Image conversion (CPU)": "Képkonverzió (CPU)",
+  "Image scale (10-400%), aspect ratio is preserved": "Képméret (10-400%), a méretarány megmarad"
 }

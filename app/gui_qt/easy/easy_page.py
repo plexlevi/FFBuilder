@@ -26,6 +26,8 @@ from PySide6.QtWidgets import (
     QScrollArea,
     QSizePolicy,
     QSlider,
+    QSpinBox,
+    QStackedWidget,
     QToolButton,
     QVBoxLayout,
     QWidget,
@@ -156,6 +158,7 @@ class EasyPage(QWidget):
     delete_requested = Signal(list)
 
     resolution_changed = Signal(str)
+    image_scale_changed = Signal(int)
     quality_changed = Signal(int)
     fps_changed = Signal(str)
     video_codec_changed = Signal(str)
@@ -305,7 +308,27 @@ class EasyPage(QWidget):
         video_section = _EasySection("Video", inspector)
         self.video_section = video_section
         self.video_codec_combo = self._combo(video_section, "Codec")
-        self.resolution_combo = self._combo(video_section, "Resolution")
+        self.resolution_stack = QStackedWidget(video_section.content)
+        self.resolution_stack.setObjectName("easyResolutionStack")
+        self.resolution_combo = QComboBox(self.resolution_stack)
+        self.resolution_combo.setObjectName("easyInspectorCombo")
+        self.resolution_combo.setMinimumHeight(34)
+        self.resolution_stack.addWidget(self.resolution_combo)
+        self.image_scale_spin = QSpinBox(self.resolution_stack)
+        self.image_scale_spin.setObjectName("easyImageScaleSpin")
+        self.image_scale_spin.setMinimumHeight(34)
+        self.image_scale_spin.setRange(10, 400)
+        self.image_scale_spin.setSingleStep(5)
+        self.image_scale_spin.setValue(100)
+        self.image_scale_spin.setSuffix("%")
+        self.image_scale_spin.setKeyboardTracking(False)
+        self.image_scale_spin.setAlignment(Qt.AlignmentFlag.AlignRight)
+        self.image_scale_spin.setToolTip(
+            trs("Image scale (10-400%), aspect ratio is preserved")
+        )
+        self.image_scale_spin.valueChanged.connect(self._on_image_scale_changed)
+        self.resolution_stack.addWidget(self.image_scale_spin)
+        video_section.add_row("Resolution", self.resolution_stack)
         self.fps_combo = self._combo(video_section, "FPS")
 
         quality_row = QWidget(video_section.content)
@@ -453,7 +476,7 @@ class EasyPage(QWidget):
         # Control map for generic enable/disable handling.
         self._control_map = {
             "video_codec": self.video_codec_combo,
-            "resolution": self.resolution_combo,
+            "resolution": self.resolution_stack,
             "fps": self.fps_combo,
             "quality": self.quality_slider,
             "target_bitrate": self.bitrate_combo,
@@ -860,6 +883,23 @@ class EasyPage(QWidget):
 
     def current_resolution(self) -> str:
         return self._combo_value(self.resolution_combo, "original")
+
+    def current_image_scale(self) -> int:
+        return int(self.image_scale_spin.value())
+
+    def set_image_scale(self, value: int) -> None:
+        spin = self.image_scale_spin
+        spin.blockSignals(True)
+        spin.setValue(max(spin.minimum(), min(spin.maximum(), int(value))))
+        spin.blockSignals(False)
+
+    def set_resolution_mode(self, image: bool) -> None:
+        self.resolution_stack.setCurrentIndex(1 if image else 0)
+
+    def _on_image_scale_changed(self, value: int) -> None:
+        if self._populating_combos:
+            return
+        self.image_scale_changed.emit(int(value))
 
     def current_fps(self) -> str:
         return self._combo_value(self.fps_combo, "original")

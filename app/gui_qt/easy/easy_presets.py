@@ -78,6 +78,7 @@ class EasyEncodeOptions:
     trim_start: str = ""
     trim_end: str = ""
     faststart: bool = True
+    image_scale_percent: int = 100
 
 
 # (id, label, subtitle, preset id) - visible format tiles
@@ -90,12 +91,11 @@ EASY_FORMAT_TILES: tuple[tuple[str, str, str, str], ...] = (
     ("mp3", "MP3", "Audio", "mp3"),
     ("wav", "WAV", "PCM", "wav"),
     ("flac", "FLAC", "Lossless", "flac"),
-    ("jpg", "JPG", "Image", "jpg"),
-    ("png", "PNG", "Lossless", "png"),
-    ("gif", "GIF", "Image", "gif"),
-    ("bmp", "BMP", "Image", "bmp"),
-    ("tiff", "TIFF", "Image", "tiff"),
+    ("image", "Image", "JPG/PNG/GIF", "jpg"),
 )
+
+# Image output formats selectable via the Codec combo in Easy mode.
+EASY_IMAGE_FORMATS: tuple[str, ...] = ("jpg", "png", "gif", "bmp", "tiff")
 
 # (id, label, height cap in pixels; 0 = keep original resolution)
 EASY_RESOLUTIONS: tuple[tuple[str, str, int], ...] = (
@@ -311,6 +311,8 @@ _PRESET_ALIASES = {
     "m4a_audio": "mp3",
     "wav_audio": "wav",
     "flac_audio": "flac",
+    "image": "jpg",
+    "img": "jpg",
 }
 
 _PRESET_BY_ID = {preset.id: preset for preset in EASY_PRESETS}
@@ -344,10 +346,9 @@ def preset_by_id(preset_id: str | None) -> EasyPreset:
 def tile_id_for_preset(preset_id: str) -> str:
     """Return the visible format tile id for a (possibly hidden) preset id."""
     wanted = _PRESET_ALIASES.get(str(preset_id or ""), str(preset_id or ""))
-    if wanted in (
-        "mp4_h264", "mp4_hevc", "mov_prores", "mp3", "wav", "flac",
-        "jpg", "png", "gif", "bmp", "tiff",
-    ):
+    if wanted in ("jpg", "png", "gif", "bmp", "tiff"):
+        return "image"
+    if wanted in ("mp4_h264", "mp4_hevc", "mov_prores", "mp3", "wav", "flac"):
         return wanted
     if wanted.startswith("mov_"):
         return "mov_prores"
@@ -366,12 +367,17 @@ def tile_preset_id(tile_id: str) -> str:
 
 
 def video_codecs_for_preset(preset: EasyPreset) -> tuple[str, ...]:
+    if preset.is_image:
+        return EASY_IMAGE_FORMATS
     if not preset.is_video:
         return ()
     return _CODEC_CHOICES_BY_EXT.get(preset.output_extension, ())
 
 
 def preset_for_codec(preset: EasyPreset, codec_id: str) -> EasyPreset:
+    if preset.is_image:
+        candidate = preset_by_id(codec_id)
+        return candidate if candidate.is_image else preset
     preset_id = _CODEC_TO_PRESET.get((preset.output_extension, codec_id))
     if preset_id:
         return preset_by_id(preset_id)
@@ -493,6 +499,15 @@ def image_quality_scale(quality: float) -> int:
     """Map the 0-100 Easy quality slider to FFmpeg's JPEG ``-q:v`` scale."""
     q = _clamp_quality(quality) / 100.0
     return max(2, min(31, int(round(2 + ((1.0 - q) ** 2) * 29))))
+
+
+def image_scale_percent(value: object) -> int:
+    """Clamp the image scale percentage to the supported 10-400% range."""
+    try:
+        pct = int(round(float(value)))
+    except (TypeError, ValueError):
+        pct = 100
+    return max(10, min(400, pct))
 
 
 def parse_time_seconds(text: object) -> float | None:
@@ -875,10 +890,11 @@ def build_preset_command(
     seek_arg, duration_arg = _trim_args(opts)
 
     if preset.is_image:
-        filters: list[str] = []
-        if res_h > 0:
-            filters.append(f"scale=-2:'min({int(res_h)},ih)'")
-        vf_arg = f" -vf \"{','.join(filters)}\"" if filters else ""
+        pct = image_scale_percent(opts.image_scale_percent)
+        vf_arg = ""
+        if pct != 100:
+            factor = f"{pct / 100.0:g}"
+            vf_arg = f" -vf \"scale=trunc(iw*{factor}/2)*2:-2\""
         if preset.kind == "jpg":
             fmt_args = f" -frames:v 1 -an -q:v {image_quality_scale(opts.quality)}"
         elif preset.kind == "png":
@@ -971,7 +987,15 @@ def estimate_output_bytes(
     opts = options or EasyEncodeOptions()
     res_h = resolution_height(opts.resolution)
     if preset.is_image:
-        width, height = _effective_dimensions(source_width, source_height, res_h)
+        src_w = int(source_width or 0)
+        src_h = int(source_height or 0)
+        if src_w <= 0 or src_h <= 0:
+            src_w, src_h = 1920, 1080
+        pct = image_scale_percent(opts.image_scale_percent)
+        if pct != 100:
+            src_w = max(2, int(round(src_w * pct / 100.0 / 2.0)) * 2)
+            src_h = max(2, int(round(src_h * pct / 100.0 / 2.0)) * 2)
+        width, height = src_w, src_h
         pixels = max(1, width * height)
         if preset.kind == "jpg":
             qscale = image_quality_scale(opts.quality)
