@@ -458,8 +458,6 @@ class MenuBarMixin:
         self._start_queue()
 
     def _detect_content_aspect_ratio(self) -> None:
-        from app.services.media.content_aspect import detect_content_aspect
-
         paths = self._selected_media_paths()
         if not paths:
             QMessageBox.information(
@@ -468,39 +466,66 @@ class MenuBarMixin:
                 trs("Select a video file first."),
             )
             return
+        if getattr(self, "_content_aspect_worker", None) is not None:
+            self._set_status(
+                trs("Content aspect ratio detection is already running..."), 2500
+            )
+            return
 
-        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        from app.gui_qt.main_window_parts import _ContentAspectWorker
+
+        worker = _ContentAspectWorker(
+            paths, self._ffmpeg_bin or "", self._ffprobe_bin or ""
+        )
+        worker.signals.progress.connect(self._on_content_aspect_progress)
+        worker.signals.finished.connect(self._on_content_aspect_finished)
+        self._content_aspect_worker = worker
+        action = self._menu_action_map.get("content_aspect")
+        if action is not None:
+            action.setEnabled(False)
+        self._set_status(trs("Detecting content aspect ratio..."), 0)
+        self._thread_pool.start(worker)
+
+    def _on_content_aspect_progress(self, index: int, total: int, filename: str) -> None:
+        self._set_status(
+            f"{trs('Detecting content aspect ratio...')} ({index}/{total}) {filename}",
+            0,
+        )
+
+    def _on_content_aspect_finished(self, entries: object) -> None:
+        self._content_aspect_worker = None
+        action = getattr(self, "_menu_action_map", {}).get("content_aspect")
+        if action is not None:
+            action.setEnabled(True)
         lines: list[str] = []
-        try:
-            for path in paths:
-                try:
-                    r = detect_content_aspect(
-                        path,
-                        ffmpeg_bin=self._ffmpeg_bin or "",
-                        ffprobe_bin=self._ffprobe_bin or "",
-                    )
-                    bars = r["bars"]
-                    lines.append(
-                        f"{r['filename']}\n"
-                        f"  Source: {r['source_width']}x{r['source_height']}\n"
-                        f"  Content: {r['content_width']}x{r['content_height']} "
-                        f"at x={r['content_x']} y={r['content_y']}\n"
-                        f"  Bars: L{bars['left']} R{bars['right']} "
-                        f"T{bars['top']} B{bars['bottom']} ({r['method']})\n"
-                        f"  Real AR: {r['aspect']:.4f}  ({r['ratio']})\n"
-                        f"  Crop filter: {r['crop_filter']}"
-                    )
-                except Exception as exc:
-                    lines.append(f"{Path(path).name}\n  Error: {exc}")
-        finally:
-            QApplication.restoreOverrideCursor()
-
+        for entry in entries if isinstance(entries, list) else []:
+            if not isinstance(entry, dict):
+                continue
+            if not entry.get("ok"):
+                lines.append(
+                    f"{Path(str(entry.get('path', ''))).name}\n"
+                    f"  Error: {entry.get('error', '')}"
+                )
+                continue
+            r = entry.get("result") or {}
+            bars = r.get("bars") or {}
+            lines.append(
+                f"{r.get('filename', '')}\n"
+                f"  Source: {r.get('source_width')}x{r.get('source_height')}\n"
+                f"  Content: {r.get('content_width')}x{r.get('content_height')} "
+                f"at x={r.get('content_x')} y={r.get('content_y')}\n"
+                f"  Bars: L{bars.get('left')} R{bars.get('right')} "
+                f"T{bars.get('top')} B{bars.get('bottom')} ({r.get('method')})\n"
+                f"  Real AR: {float(r.get('aspect', 0.0)):.4f}  ({r.get('ratio')})\n"
+                f"  Crop filter: {r.get('crop_filter')}"
+            )
+        self._set_status(trs("Content aspect ratio detection complete"), 2500)
         box = QMessageBox(self)
         box.setWindowTitle(trs("Content aspect ratio"))
         box.setIcon(QMessageBox.Icon.Information)
         box.setTextFormat(Qt.TextFormat.PlainText)
         box.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        box.setText("\n\n".join(lines))
+        box.setText("\n\n".join(lines) if lines else trs("No video files could be analysed."))
         box.exec()
 
     def _show_ffmpeg_build_info(self) -> None:

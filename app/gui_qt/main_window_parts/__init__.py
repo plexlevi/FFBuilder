@@ -60,6 +60,7 @@ from .template_output_helpers import (
 )
 from .ui_behaviors import _CategoryDropFilter, _install_splitter_dots, resolve_notification_sound_path
 from .workers import (
+    _ContentAspectWorker,
     _HardwareStatusWorker,
     _LoudnessWorker,
     _MetadataWorker,
@@ -70,6 +71,7 @@ from .workers import (
 
 __all__ = [
     "_CategoryDropFilter",
+    "_ContentAspectWorker",
     "_ConversionQueueItem",
     "_EtaEstimator",
     "_HardwareStatusWorker",

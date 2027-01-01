@@ -124,6 +124,50 @@ class _HardwareStatusWorker(QRunnable):
             )
 
 
+
+
+class _ContentAspectWorkerSignals(QObject):
+    progress = Signal(int, int, str)
+    finished = Signal(object)
+
+
+class _ContentAspectWorker(QRunnable):
+    """Analyse videos for visible content aspect ratio in the background."""
+
+    def __init__(
+        self,
+        paths: list[str],
+        ffmpeg_bin: str | None,
+        ffprobe_bin: str | None,
+    ) -> None:
+        super().__init__()
+        self._paths = list(paths)
+        self._ffmpeg_bin = ffmpeg_bin or ""
+        self._ffprobe_bin = ffprobe_bin or ""
+        self.signals = _ContentAspectWorkerSignals()
+
+    def run(self) -> None:
+        from app.services.media.content_aspect import detect_content_aspect
+
+        results: list[dict] = []
+        total = len(self._paths)
+        for index, path in enumerate(self._paths, start=1):
+            try:
+                self.signals.progress.emit(index, total, Path(path).name)
+            except Exception:
+                pass
+            try:
+                result = detect_content_aspect(
+                    path,
+                    ffmpeg_bin=self._ffmpeg_bin,
+                    ffprobe_bin=self._ffprobe_bin,
+                )
+                results.append({"ok": True, "path": path, "result": result})
+            except Exception as exc:
+                results.append({"ok": False, "path": path, "error": str(exc)})
+        self.signals.finished.emit(results)
+
+
 class _LoudnessWorker(QRunnable):
     def __init__(self, file_path: str, base_info: dict, ffmpeg_bin: str, ffprobe_bin: str) -> None:
         super().__init__()

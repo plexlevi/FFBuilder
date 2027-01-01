@@ -13,7 +13,7 @@ FFBuilder can detect it automatically for videos with:
 2. Select the file(s) in the list.
 3. Open **Tools → Detect content aspect ratio...**
 
-The result dialog shows for each video:
+The analysis runs in the background (the UI stays responsive and the status bar shows progress for multiple files). The result dialog shows for each video:
 
 ```text
 filename.mp4

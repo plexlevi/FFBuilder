@@ -604,5 +604,9 @@
   "Detect content aspect ratio...": "Tartalom képarányának felismerése...",
   "Detect content aspect ratio": "Tartalom képarányának felismerése",
   "Content aspect ratio": "Tartalom képaránya",
-  "Select a video file first.": "Először válassz ki egy videófájlt."
+  "Select a video file first.": "Először válassz ki egy videófájlt.",
+  "Content aspect ratio detection is already running...": "A képarány-felismerés már fut...",
+  "Detecting content aspect ratio...": "Képarány felismerése...",
+  "Content aspect ratio detection complete": "Képarány-felismerés kész",
+  "No video files could be analysed.": "Egyetlen videófájlt sem sikerült elemezni."
 }

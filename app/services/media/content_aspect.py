@@ -50,7 +50,7 @@ def _probe_video(video_path: str, ffprobe_bin: str) -> dict:
         "-of", "json",
         video_path,
     ]
-    result = subprocess.run(cmd, capture_output=True, text=True, check=False, timeout=20)
+    result = subprocess.run(cmd, capture_output=True, text=True, check=False, timeout=12)
     if result.returncode != 0:
         raise RuntimeError((result.stderr or "ffprobe failed").strip())
     payload = json.loads(result.stdout or "{}")
@@ -104,10 +104,13 @@ def _sample_frames(video_path: str, ffmpeg_bin: str, width: int, height: int, du
     for timestamp in times:
         cmd = [
             ffmpeg_bin,
+            "-nostdin",
             "-hide_banner",
             "-loglevel", "error",
             "-ss", f"{timestamp:.3f}",
             "-i", video_path,
+            "-map", "0:v:0",
+            "-an", "-sn", "-dn",
             "-frames:v", "1",
             "-vf", f"scale={ANALYSIS_WIDTH}:{analysis_height}:flags=area,format=gray",
             "-f", "rawvideo",
@@ -115,7 +118,7 @@ def _sample_frames(video_path: str, ffmpeg_bin: str, width: int, height: int, du
         ]
         try:
             result = subprocess.run(
-                cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=False, timeout=25
+                cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=False, timeout=10
             )
         except Exception:
             continue
@@ -125,13 +128,14 @@ def _sample_frames(video_path: str, ffmpeg_bin: str, width: int, height: int, du
     if not frames:
         # Fallback: try the very first frame without seeking.
         cmd = [
-            ffmpeg_bin, "-hide_banner", "-loglevel", "error",
-            "-i", video_path, "-frames:v", "1",
+            ffmpeg_bin, "-nostdin", "-hide_banner", "-loglevel", "error",
+            "-i", video_path, "-map", "0:v:0", "-an", "-sn", "-dn",
+            "-frames:v", "1",
             "-vf", f"scale={ANALYSIS_WIDTH}:{analysis_height}:flags=area,format=gray",
             "-f", "rawvideo", "-",
         ]
         result = subprocess.run(
-            cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=False, timeout=25
+            cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=False, timeout=10
         )
         expected = ANALYSIS_WIDTH * analysis_height
         if result.returncode == 0 and len(result.stdout) >= expected:
