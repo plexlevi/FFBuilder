@@ -218,7 +218,7 @@ class AudioSwapDialog(QDialog):
 
     def _build_ui(self) -> None:
         root = QVBoxLayout(self)
-        root.setContentsMargins(12, 12, 12, 12)
+        root.setContentsMargins(12, 40, 12, 12)
         root.setSpacing(8)
 
         intro = QLabel(

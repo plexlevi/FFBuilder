@@ -230,7 +230,7 @@ class _ParamHelpDialog(QDialog):
         self.setMaximumHeight(540)
 
         outer = QVBoxLayout(self)
-        outer.setContentsMargins(20, 20, 20, 16)
+        outer.setContentsMargins(20, 42, 20, 16)
         outer.setSpacing(8)
 
         # ── Header (pinned, always visible) ───────────────────────────────

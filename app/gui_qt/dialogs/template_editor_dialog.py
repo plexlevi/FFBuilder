@@ -60,7 +60,7 @@ class TemplateEditorDialog(QDialog):
         self._ve_toggle_btn.clicked.connect(self._open_visual_editor)
 
         outer = QVBoxLayout(self)
-        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setContentsMargins(0, 24, 0, 0)
         outer.addWidget(w)
 
     def _load_values(self) -> None:

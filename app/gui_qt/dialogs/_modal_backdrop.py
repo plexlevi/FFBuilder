@@ -96,11 +96,11 @@ class _RoundCloseButton(QPushButton):
 class _DialogCloseButtonBinder(QObject):
     """Keep the corner close button pinned on dialog resize/show."""
 
-    def __init__(self, dialog: QDialog, button: QPushButton, side: str = "right") -> None:
+    def __init__(self, dialog: QDialog, button: QPushButton, side: str = "left") -> None:
         super().__init__(dialog)
         self._dialog = dialog
         self._button = button
-        self._side = "left" if str(side).lower() == "left" else "right"
+        self._side = "right" if str(side).lower() == "right" else "left"
 
     def _reposition(self) -> None:
         if self._side == "left":
@@ -124,14 +124,15 @@ class _DialogCloseButtonBinder(QObject):
 def _attach_top_right_close(dialog: QDialog) -> None:
     """Attach a corner X close button to embedded dialogs.
 
-    The corner is top-right by default; a dialog can opt into the top-left
-    position by setting the ``_closeButtonSide`` property to ``"left"``.
+    The corner is top-left by default for all embedded dialogs; a dialog can
+    opt into top-right by setting the ``_closeButtonSide`` property to
+    ``"right"``.
     """
     existing = dialog.findChild(QPushButton, "_modalBackdropCloseButton")
     if existing is not None:
         return
 
-    side = str(dialog.property("_closeButtonSide") or "right")
+    side = str(dialog.property("_closeButtonSide") or "left")
     btn = _RoundCloseButton(dialog)
     btn.setObjectName("_modalBackdropCloseButton")
     btn.clicked.connect(dialog.reject)
