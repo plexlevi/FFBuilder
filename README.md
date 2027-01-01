@@ -40,7 +40,7 @@ It has two modes: a simple converter (**Easy**) and a full editor with presets, 
 
 > Windows 11 on ARM is supported: the x64 build runs with Windows x64 emulation and the installer accepts both x64 and ARM64 Windows 11.
 
-> **FFmpeg build:** FFBuilder prefers a full static FFmpeg build so optional features such as `libass` (burning in subtitles) and `zimg`/`zscale` (HDR → SDR tone mapping) work out of the box. The fallback downloader uses the evermeet.cx static build on macOS and the BtbN full GPL build on Windows. If a system FFmpeg is missing these filters, open **Tools → FFmpeg build information...** to check it, or **Tools → Install full FFmpeg build...** to download a full build into FFBuilder's own binaries folder (`~/Documents/FFBuilder/binaries/`), which takes priority over the system installation.
+> **FFmpeg build:** FFBuilder prefers a full static FFmpeg build so optional features such as `libass` (burning in subtitles), `zimg`/`zscale` (HDR → SDR tone mapping) and `drawtext`/libfreetype (burning in timecode) work out of the box. The fallback downloader uses the evermeet.cx static build on macOS and the BtbN full GPL build on Windows. If a system FFmpeg is missing these filters, open **Tools → FFmpeg build information...** to check it, or **Tools → Install full FFmpeg build...** to download a full build into FFBuilder's own binaries folder (`~/Documents/FFBuilder/binaries/`), which takes priority over the system installation.
 
 ### macOS
 
@@ -117,6 +117,7 @@ The queue converts multiple files one after another with the active preset or cu
   - **DAW** — stereo/mono 48k 24-bit WAV, 32-bit float WAV, all audio streams to WAVs, 5.1 → stereo ITU stem, video copy + PCM MOV, ProRes guide, channel-layout preserving WAV, FLAC 48k/24.
   - **Subtitles** — burn sidecar .srt/.ass onto video (requires libass), embed internal subtitles as mov_text in MP4, extract first subtitle to SRT.
   - **Watermark** — bottom-right / top-left overlay using `~/Documents/FFBuilder/watermark.png` if present, otherwise the bundled FFBuilder watermark.
+  - **Timecode** — burn a running HH:MM:SS:FF timecode into the video at the bottom center, top left or top right. Uses the source start timecode and frame rate when available, otherwise `00:00:00:00` and 25 fps. Requires FFmpeg with `drawtext`/libfreetype.
   - **Review Proxy** — lightweight H.264 720p/540p review copies and ProRes 422 Proxy 720p.
   - **Images** and **Fixes**.
 - Presets are stored in `~/Documents/FFBuilder/Templates/<Category>/*.json`. Newly added built-in presets are copied into existing installations automatically; deleted presets are not re-added. Use **Presets → Import presets...** to import an exported XML file.

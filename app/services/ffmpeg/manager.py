@@ -214,7 +214,7 @@ def _known_binary_locations(name: str) -> list[str]:
 # FFmpeg build képességek
 # ---------------------------------------------------------------------------
 
-REQUIRED_FULL_FILTERS = ("zscale", "subtitles")
+REQUIRED_FULL_FILTERS = ("zscale", "subtitles", "drawtext")
 
 
 def ffmpeg_capabilities(ffmpeg_bin: str | None) -> dict:

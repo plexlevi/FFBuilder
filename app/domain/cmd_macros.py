@@ -15,6 +15,8 @@ Támogatott tokenek:
                                aac_at (mac) / aac + AC3 surround, explicit -ac, disposition
     {compat_subs}             → feliratok mov_text-ként, per-sáv title + language metaadat
     {burn_subtitles}          → oldalsó .srt/.ass/.ssa/.vtt felirat beégetése (subtitles filter)
+    {burn_timecode[:pos]}     → futó HH:MM:SS:FF timecode beégetése (drawtext; pos: bottom-center,
+                                top-left, top-right, bottom-right, top-center)
     {watermark_image}         → vízjel PNG útvonala (~/Documents/FFBuilder/watermark.png vagy beépített)
 """
 
@@ -655,6 +657,117 @@ def watermark_image_path() -> Path:
     return Path(__file__).resolve().parents[2] / "assets" / "watermark.png"
 
 
+
+_PROBE_TC_CACHE: "OrderedDict[tuple[str, int, int], tuple[str, str]]" = OrderedDict()
+_PROBE_TC_CACHE_LIMIT = 64
+
+
+def _probe_timecode_info(input_path: str, ffprobe_bin: str) -> tuple[str, str]:
+    """Return (frame_rate_rational, start_timecode) for the first video stream."""
+    default = ("25/1", "00:00:00:00")
+    if not input_path or not ffprobe_bin:
+        return default
+    cache_key: tuple[str, int, int] | None = None
+    try:
+        st = os.stat(input_path)
+        cache_key = (input_path, int(st.st_mtime_ns), int(st.st_size))
+        cached = _PROBE_TC_CACHE.get(cache_key)
+        if cached is not None:
+            _PROBE_TC_CACHE.move_to_end(cache_key)
+            return cached
+    except OSError:
+        pass
+    fps = "25/1"
+    timecode = "00:00:00:00"
+    try:
+        result = subprocess.run(
+            [
+                ffprobe_bin,
+                "-v", "error",
+                "-select_streams", "v:0",
+                "-show_entries",
+                "stream=r_frame_rate,avg_frame_rate:stream_tags=timecode:format_tags=timecode",
+                "-of", "json",
+                input_path,
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=15,
+        )
+        if result.returncode == 0:
+            payload = json.loads(result.stdout or "{}")
+            streams = payload.get("streams") or []
+            stream = streams[0] if streams and isinstance(streams[0], dict) else {}
+            for key in ("avg_frame_rate", "r_frame_rate"):
+                value = str(stream.get(key, "") or "").strip()
+                if re.fullmatch(r"\d+/\d+", value) and not value.startswith("0/"):
+                    num, den = value.split("/", 1)
+                    if int(den) > 0 and int(num) > 0:
+                        fps = value
+                        break
+            def _tag_value(tags) -> str:
+                for key, value in (tags or {}).items():
+                    if str(key).lower() == "timecode":
+                        return str(value or "")
+                return ""
+
+            stream_tc = _tag_value(stream.get("tags"))
+            fmt_tc = _tag_value((payload.get("format") or {}).get("tags"))
+            tc_value = str(stream_tc or fmt_tc or "").strip()
+            if re.fullmatch(r"\d{2}:\d{2}:\d{2}[:;.]\d{2}", tc_value):
+                timecode = tc_value.replace(".", ":")
+    except Exception:
+        pass
+    if cache_key is not None:
+        _PROBE_TC_CACHE[cache_key] = (fps, timecode)
+        _PROBE_TC_CACHE.move_to_end(cache_key)
+        while len(_PROBE_TC_CACHE) > _PROBE_TC_CACHE_LIMIT:
+            _PROBE_TC_CACHE.popitem(last=False)
+    return fps, timecode
+
+
+def _bundled_timecode_font() -> Path:
+    return Path(__file__).resolve().parents[2] / "assets" / "Tuffy-Regular.ttf"
+
+
+def expand_burn_timecode(cmd: str, input_path: str, ffprobe_bin: str) -> str:
+    """Replace ``{burn_timecode[:position]}`` with a drawtext timecode filter."""
+    pattern = re.compile(r"\{burn_timecode(?:\s*:\s*([^}]+))?\}")
+    if not pattern.search(cmd):
+        return cmd
+
+    fps, timecode = _probe_timecode_info(input_path, ffprobe_bin)
+    font_path = _bundled_timecode_font()
+    font_part = (
+        f"fontfile='{_escape_filter_path(str(font_path))}'"
+        if font_path.is_file()
+        else "font='Sans'"
+    )
+    tc_escaped = timecode.replace(":", "\\:").replace(";", "\\;")
+
+    def _replace(match: re.Match) -> str:
+        position = str(match.group(1) or "bottom-center").strip().lower()
+        if position in ("top-left", "topleft"):
+            x_expr, y_expr = "24", "24"
+        elif position in ("top-right", "topright"):
+            x_expr, y_expr = "w-text_w-24", "24"
+        elif position in ("top-center", "topcenter"):
+            x_expr, y_expr = "(w-text_w)/2", "24"
+        elif position in ("bottom-right", "bottomright"):
+            x_expr, y_expr = "w-text_w-24", "h-text_h-36"
+        else:
+            x_expr, y_expr = "(w-text_w)/2", "h-text_h-36"
+        drawtext = (
+            f"drawtext={font_part}:timecode='{tc_escaped}':r={fps}"
+            ":fontsize=36:fontcolor=white:borderw=2:bordercolor=black"
+            ":box=1:boxcolor=black@0.45:boxborderw=10:fix_bounds=1"
+            f":x={x_expr}:y={y_expr}"
+        )
+        return f"-vf \"{drawtext}\""
+
+    return pattern.sub(_replace, cmd)
+
 def expand_watermark_image(cmd: str) -> str:
     """Replace `{watermark_image}` with the quoted watermark PNG path."""
     if "{watermark_image}" not in cmd:
@@ -679,5 +792,6 @@ def expand_all(
     cmd = expand_compat_audio(cmd, input_path, ffprobe_bin)
     cmd = expand_compat_subs(cmd, input_path, ffprobe_bin)
     cmd = expand_burn_subtitles(cmd, input_path)
+    cmd = expand_burn_timecode(cmd, input_path, ffprobe_bin)
     cmd = expand_watermark_image(cmd)
     return ensure_overwrite_flag(cmd)

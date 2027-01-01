@@ -34,13 +34,14 @@ Filters:
     assert caps["zscale"] is False
     assert caps["subtitles"] is False
     assert caps["full"] is False
-    assert caps["missing"] == ["zscale", "subtitles"]
+    assert caps["missing"] == ["zscale", "subtitles", "drawtext"]
     assert "boxblur" in caps["filters"]
     assert "ffmpeg version 9.1 test" in caps["version"]
 
     calls["filters"] = filters_output + (
         " .. zscale           V->V       Scale.\n"
         " .. subtitles        V->V       Render subtitles.\n"
+        " T. drawtext         V->V       Draw text.\n"
     )
     bin2 = _write_fake_bin(tmp_path, "ffmpeg_full")
     caps2 = fm.ffmpeg_capabilities(bin2)

@@ -109,3 +109,41 @@ def test_subtitle_and_watermark_macros(tmp_path):
         output_path=str(tmp_path / "out.mp4"),
     )
     assert "subtitles=" in expanded
+
+
+def test_burn_timecode_macro_uses_probed_fps_and_source_timecode(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from app.domain import cmd_macros
+
+    video = tmp_path / "clip.mp4"
+    video.write_bytes(b"video")
+    ffprobe = str(tmp_path / "ffprobe")
+
+    def fake_run(args, **kwargs):
+        assert "-select_streams" in args
+        payload = {
+            "streams": [
+                {
+                    "avg_frame_rate": "30000/1001",
+                    "r_frame_rate": "30000/1001",
+                    "tags": {},
+                }
+            ],
+            "format": {"tags": {"TIMECODE": "01:02:03:04"}},
+        }
+        import json
+        return SimpleNamespace(returncode=0, stdout=json.dumps(payload), stderr="")
+
+    monkeypatch.setattr(cmd_macros.subprocess, "run", fake_run)
+    cmd = cmd_macros.expand_all(
+        "ffmpeg -i {input} {burn_timecode:top-left} {output}",
+        input_path=str(video),
+        output_path=str(tmp_path / "out.mp4"),
+        ffprobe_bin=ffprobe,
+    )
+    assert "drawtext=" in cmd
+    assert "r=30000/1001" in cmd
+    assert "timecode='01\\:02\\:03\\:04'" in cmd
+    assert "Tuffy-Regular.ttf" in cmd
+    assert "x=24:y=24" in cmd
+    assert "zscale" not in cmd
