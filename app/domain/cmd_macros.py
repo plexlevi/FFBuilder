@@ -15,8 +15,8 @@ Támogatott tokenek:
                                aac_at (mac) / aac + AC3 surround, explicit -ac, disposition
     {compat_subs}             → feliratok mov_text-ként, per-sáv title + language metaadat
     {burn_subtitles}          → oldalsó .srt/.ass/.ssa/.vtt felirat beégetése (subtitles filter)
-    {burn_timecode[:pos]}     → futó HH:MM:SS:FF timecode beégetése (drawtext; pos: bottom-center,
-                                top-left, top-right, bottom-right, top-center)
+    {burn_timecode[:pos]}     → futó HH:MM:SS:FF timecode beégetése (drawtext; pos: top-left,
+                                top-center, top-right, bottom-center, bottom-right)
     {watermark_image}         → vízjel PNG útvonala (~/Documents/FFBuilder/watermark.png vagy beépített)
 """
 
@@ -747,7 +747,7 @@ def expand_burn_timecode(cmd: str, input_path: str, ffprobe_bin: str) -> str:
     tc_escaped = timecode.replace(":", "\\:").replace(";", "\\;")
 
     def _replace(match: re.Match) -> str:
-        position = str(match.group(1) or "bottom-center").strip().lower()
+        position = str(match.group(1) or "top-center").strip().lower()
         if position in ("top-left", "topleft"):
             x_expr, y_expr = "24", "24"
         elif position in ("top-right", "topright"):
@@ -760,7 +760,7 @@ def expand_burn_timecode(cmd: str, input_path: str, ffprobe_bin: str) -> str:
             x_expr, y_expr = "(w-text_w)/2", "h-text_h-36"
         drawtext = (
             f"drawtext={font_part}:timecode='{tc_escaped}':r={fps}"
-            ":fontsize=36:fontcolor=white:borderw=2:bordercolor=black"
+            ":fontsize=48:fontcolor=white"
             ":box=1:boxcolor=black@0.45:boxborderw=10:fix_bounds=1"
             f":x={x_expr}:y={y_expr}"
         )
