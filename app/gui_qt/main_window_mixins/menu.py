@@ -520,13 +520,71 @@ class MenuBarMixin:
                 f"  Crop filter: {r.get('crop_filter')}"
             )
         self._set_status(trs("Content aspect ratio detection complete"), 2500)
+        success_entries = [
+            entry
+            for entry in (entries if isinstance(entries, list) else [])
+            if isinstance(entry, dict) and entry.get("ok")
+        ]
         box = QMessageBox(self)
         box.setWindowTitle(trs("Content aspect ratio"))
         box.setIcon(QMessageBox.Icon.Information)
         box.setTextFormat(Qt.TextFormat.PlainText)
         box.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         box.setText("\n\n".join(lines) if lines else trs("No video files could be analysed."))
+        insert_clicked = {"value": False}
+        if success_entries:
+            insert_button = box.addButton(
+                trs("Insert crop"), QMessageBox.ButtonRole.ActionRole
+            )
+            insert_button.clicked.connect(
+                lambda _checked=False: insert_clicked.__setitem__("value", True)
+            )
+        box.addButton(QMessageBox.StandardButton.Ok)
         box.exec()
+        if insert_clicked["value"]:
+            self._insert_crop_from_result(success_entries)
+
+    def _insert_crop_from_result(self, entries: list[dict]) -> None:
+        if not entries:
+            return
+        current_path = str(self.current_file_info.get("path", "") or "")
+        chosen = next(
+            (entry for entry in entries if str(entry.get("path", "")) == current_path),
+            entries[0],
+        )
+        crop_filter = str((chosen.get("result") or {}).get("crop_filter", "") or "")
+        if not crop_filter:
+            QMessageBox.warning(
+                self, trs("Insert crop"), trs("No crop filter available.")
+            )
+            return
+
+        if getattr(self, "_ui_mode", "normal") == "easy":
+            self._apply_ui_mode("normal", save=True)
+            idx = self.builder_tabs.indexOf(self.conversion_tab)
+            if idx >= 0:
+                self.builder_tabs.setCurrentIndex(idx)
+
+        command = self.command_preview.toPlainText().strip()
+        if not command:
+            QMessageBox.information(
+                self, trs("Insert crop"), trs("No command to edit.")
+            )
+            return
+
+        from app.domain import cmd_macros
+        from app.domain.command_edit import insert_crop_filter
+
+        encoder = cmd_macros.expand_codec("{codec}", self._ffmpeg_bin or "")
+        try:
+            new_command = insert_crop_filter(command, crop_filter, encoder=encoder)
+        except Exception as exc:
+            QMessageBox.warning(self, trs("Insert crop"), str(exc))
+            return
+
+        self._set_command_text(new_command)
+        self._on_command_text_edited()
+        self._set_status(trs("Crop inserted into command"), 2500)
 
     def _show_ffmpeg_build_info(self) -> None:
         from app.services.ffmpeg.manager import ffmpeg_capabilities, find_binaries

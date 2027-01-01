@@ -26,6 +26,13 @@ filename.mp4
 
 The text is selectable so you can copy the crop filter or numbers directly.
 
+Click **Insert crop** next to **OK** to insert the crop automatically into the current command preview:
+- If the command has no video filter yet, `-vf "crop=w:h:x:y"` is inserted before the output path.
+- If it already has a `-vf` chain, the crop is prepended to it (installed `crop=` is replaced).
+- If it uses a `-filter_complex` chain starting with `[0:v]`, crop is added at the start of that chain.
+- If the command uses `-c:v copy` / `-c copy`, video copy is replaced by the detected `{codec}` (or `libx264`), audio stays copied, so the crop can actually be rendered.
+- In Easy mode the app switches to Normal mode so you can see/edit/run the modified command.
+
 ## From the command line
 
 A standalone helper is included:

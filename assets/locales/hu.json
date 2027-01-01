@@ -608,5 +608,9 @@
   "Content aspect ratio detection is already running...": "A képarány-felismerés már fut...",
   "Detecting content aspect ratio...": "Képarány felismerése...",
   "Content aspect ratio detection complete": "Képarány-felismerés kész",
-  "No video files could be analysed.": "Egyetlen videófájlt sem sikerült elemezni."
+  "No video files could be analysed.": "Egyetlen videófájlt sem sikerült elemezni.",
+  "Insert crop": "Crop beillesztése",
+  "Crop inserted into command": "Crop beillesztve a parancsba",
+  "No command to edit.": "Nincs szerkeszthető parancs.",
+  "No crop filter available.": "Nem áll rendelkezésre crop filter."
 }
