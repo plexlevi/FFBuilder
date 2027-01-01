@@ -289,6 +289,12 @@ class MainWindow(
         if settings_manager.get_settings().get("auto_ebu_analysis", True):
             self._start_loudness_analysis(file_path, info)
 
+        if (
+            getattr(self, "_ui_mode", "normal") == "easy"
+            and hasattr(self, "_sync_easy_state")
+        ):
+            self._sync_easy_state()
+
     def _start_loudness_analysis(self, file_path: str, base_info: dict) -> None:
         if not self._ffmpeg_bin or not file_path:
             return
