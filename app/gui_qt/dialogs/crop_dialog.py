@@ -18,6 +18,7 @@ from PySide6.QtCore import (
 )
 from PySide6.QtGui import QColor, QImage, QPainter, QPen
 from PySide6.QtWidgets import (
+    QCheckBox,
     QComboBox,
     QDialog,
     QHBoxLayout,
@@ -32,10 +33,12 @@ from PySide6.QtWidgets import (
 )
 
 from app.domain.crop_geometry import (
+    center_crop,
     crop_filter_string,
     fit_aspect_crop,
     move_crop,
     normalize_crop,
+    resize_centered_crop,
     resize_crop,
 )
 from app.gui_qt.dialogs._modal_backdrop import exec_with_backdrop
@@ -63,6 +66,7 @@ class CropCanvas(QWidget):
         super().__init__(parent)
         self._image = image
         self._aspect: float | None = None
+        self._keep_centered = True
         self._crop = normalize_crop(
             0, 0, image.width(), image.height(), image.width(), image.height()
         )
@@ -89,6 +93,33 @@ class CropCanvas(QWidget):
     def aspect_ratio(self) -> float | None:
         return self._aspect
 
+    @property
+    def keep_centered(self) -> bool:
+        return self._keep_centered
+
+    def set_keep_centered(
+        self, enabled: bool, *, recenter: bool = True, emit: bool = True
+    ) -> None:
+        self._keep_centered = bool(enabled)
+        if self._keep_centered and recenter:
+            centered = center_crop(
+                self._crop, self._image.width(), self._image.height()
+            )
+            if centered != self._crop:
+                self._crop = centered
+                self.update()
+                if emit:
+                    self.crop_changed.emit()
+                return
+        if emit:
+            self.crop_changed.emit()
+
+    def _unlock_centering(self) -> None:
+        if not self._keep_centered:
+            return
+        self._keep_centered = False
+        self.crop_changed.emit()
+
     def set_crop(self, rect: tuple[int, int, int, int], *, emit: bool = False) -> None:
         normalized = normalize_crop(
             *rect, self._image.width(), self._image.height()
@@ -109,6 +140,10 @@ class CropCanvas(QWidget):
                 self._image.height(),
                 self._aspect,
             )
+            if self._keep_centered:
+                fitted = center_crop(
+                    fitted, self._image.width(), self._image.height()
+                )
             self.set_crop(fitted, emit=True)
 
     def reset_crop(self) -> None:
@@ -207,8 +242,10 @@ class CropCanvas(QWidget):
             self._drag_mode = "resize"
             self._active_handle = handle
         elif self._crop_widget_rect().contains(pos):
+            self._unlock_centering()
             self._drag_mode = "move"
         else:
+            self._unlock_centering()
             self._drag_mode = "new"
             self._new_anchor = QPointF(pos)
         event.accept()
@@ -221,15 +258,26 @@ class CropCanvas(QWidget):
         ix, iy = self._widget_to_image(pos)
         iw, ih = self._image.width(), self._image.height()
         if self._drag_mode == "resize" and self._active_handle:
-            updated = resize_crop(
-                self._drag_start_crop,
-                self._active_handle,
-                ix,
-                iy,
-                iw,
-                ih,
-                aspect=self._aspect,
-            )
+            if self._keep_centered:
+                updated = resize_centered_crop(
+                    self._drag_start_crop,
+                    self._active_handle,
+                    ix,
+                    iy,
+                    iw,
+                    ih,
+                    aspect=self._aspect,
+                )
+            else:
+                updated = resize_crop(
+                    self._drag_start_crop,
+                    self._active_handle,
+                    ix,
+                    iy,
+                    iw,
+                    ih,
+                    aspect=self._aspect,
+                )
             self.set_crop(updated, emit=True)
         elif self._drag_mode == "move":
             dr = self._display_rect()
@@ -278,6 +326,7 @@ class CropCanvas(QWidget):
         elif event.key() == Qt.Key.Key_Down:
             dy = step
         if dx or dy:
+            self._unlock_centering()
             self.set_crop(
                 move_crop(
                     self._crop,
@@ -614,6 +663,7 @@ class CropDialog(QDialog):
         left_column.setSpacing(8)
 
         self._canvas = CropCanvas(self._image, page)
+        self._canvas.set_keep_centered(True, recenter=False, emit=False)
         self._canvas.crop_changed.connect(self._on_canvas_changed)
         left_column.addWidget(self._canvas, 1)
 
@@ -640,9 +690,25 @@ class CropDialog(QDialog):
                 trs("Original"),
                 self._image.width() / float(self._image.height()),
             )
+        self._aspect_combo.setMinimumWidth(104)
         self._aspect_combo.currentIndexChanged.connect(self._on_aspect_changed)
         aspect_wrap.addWidget(self._aspect_combo)
         controls.addLayout(aspect_wrap)
+
+        self._center_check = QCheckBox(trs("Keep centered"), page)
+        self._center_check.setProperty("_i18n_text", "Keep centered")
+        self._center_check.setChecked(True)
+        self._center_check.setToolTip(
+            trs("Resize stays centered; drag inside the box to move it freely.")
+        )
+        self._center_check.setProperty(
+            "_i18n_toolTip",
+            "Resize stays centered; drag inside the box to move it freely.",
+        )
+        self._center_check.toggled.connect(self._on_keep_centered_toggled)
+        controls.addWidget(
+            self._center_check, 0, Qt.AlignmentFlag.AlignBottom
+        )
 
         self._x_spin = self._make_spin(0, self._image.width() - 2, 0)
         self._y_spin = self._make_spin(0, self._image.height() - 2, 0)
@@ -705,11 +771,17 @@ class CropDialog(QDialog):
         spin.setRange(int(minimum), int(max(minimum, maximum)))
         spin.setSingleStep(int(step))
         spin.setValue(int(value))
-        spin.setMinimumWidth(72)
+        spin.setMinimumWidth(64)
         spin.valueChanged.connect(self._on_spin_changed)
         return spin
 
     # -- sync ---------------------------------------------------------------
+    def _on_keep_centered_toggled(self, checked: bool) -> None:
+        if self._canvas is None:
+            return
+        self._canvas.set_keep_centered(bool(checked), recenter=True, emit=True)
+        self._sync_from_crop(self._canvas.crop)
+
     def _on_aspect_changed(self, _index: int) -> None:
         if self._canvas is None:
             return
@@ -731,10 +803,18 @@ class CropDialog(QDialog):
         try:
             x, y, w, h = crop
             iw, ih = self._image.width(), self._image.height()
+            centered = bool(
+                self._canvas is not None and self._canvas.keep_centered
+            )
+            self._center_check.blockSignals(True)
+            self._center_check.setChecked(centered)
+            self._center_check.blockSignals(False)
             self._x_spin.setRange(0, max(0, iw - w))
             self._y_spin.setRange(0, max(0, ih - h))
             self._w_spin.setRange(2, max(2, iw if iw % 2 == 0 else iw - 1))
             self._h_spin.setRange(2, max(2, ih if ih % 2 == 0 else ih - 1))
+            self._x_spin.setEnabled(not centered)
+            self._y_spin.setEnabled(not centered)
             self._x_spin.setValue(x)
             self._y_spin.setValue(y)
             self._w_spin.setValue(w)
@@ -751,13 +831,18 @@ class CropDialog(QDialog):
     def _on_spin_changed(self, _value: int) -> None:
         if self._syncing or not self.has_frame or self._canvas is None:
             return
-        crop = normalize_crop(
-            self._x_spin.value(),
-            self._y_spin.value(),
-            self._w_spin.value(),
-            self._h_spin.value(),
-            self._image.width(),
-            self._image.height(),
-        )
+        iw, ih = self._image.width(), self._image.height()
+        if self._canvas.keep_centered:
+            crop = normalize_crop(0, 0, self._w_spin.value(), self._h_spin.value(), iw, ih)
+            crop = center_crop(crop, iw, ih)
+        else:
+            crop = normalize_crop(
+                self._x_spin.value(),
+                self._y_spin.value(),
+                self._w_spin.value(),
+                self._h_spin.value(),
+                iw,
+                ih,
+            )
         self._canvas.set_crop(crop, emit=False)
         self._sync_from_crop(crop)

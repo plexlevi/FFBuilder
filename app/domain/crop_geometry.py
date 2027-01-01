@@ -74,6 +74,87 @@ def move_crop(
     return ix, iy, w, h
 
 
+def center_crop(
+    rect: tuple[int, int, int, int],
+    image_width: int,
+    image_height: int,
+) -> tuple[int, int, int, int]:
+    """Keep the crop size but place the rectangle in the image center."""
+    x, y, w, h = normalize_crop(*rect, image_width, image_height)
+    nx = (int(image_width) - w) / 2.0
+    ny = (int(image_height) - h) / 2.0
+    return normalize_crop(nx, ny, w, h, image_width, image_height)
+
+
+def resize_centered_crop(
+    rect: tuple[int, int, int, int],
+    handle: str,
+    mouse_x: float,
+    mouse_y: float,
+    image_width: int,
+    image_height: int,
+    *,
+    aspect: float | None = None,
+    min_size: int = 2,
+) -> tuple[int, int, int, int]:
+    """Resize *rect* symmetrically around the image center.
+
+    Dragging any edge/corner scales opposite sides equally, and the crop
+    rectangle stays centered in the frame.
+    """
+    iw = max(1, int(image_width))
+    ih = max(1, int(image_height))
+    x, y, cur_w, cur_h = normalize_crop(*rect, iw, ih, min_size=min_size)
+    handle = str(handle or "").lower()
+    sx = 1 if "e" in handle else (-1 if "w" in handle else 0)
+    sy = 1 if "s" in handle else (-1 if "n" in handle else 0)
+    cx = iw / 2.0
+    cy = ih / 2.0
+    max_w = float(_max_even(iw, min_size))
+    max_h = float(_max_even(ih, min_size))
+
+    new_w = float(cur_w)
+    new_h = float(cur_h)
+    if sx:
+        new_w = max(float(min_size), 2.0 * abs(float(mouse_x) - cx))
+    if sy:
+        new_h = max(float(min_size), 2.0 * abs(float(mouse_y) - cy))
+
+    if aspect and aspect > 0:
+        if sx and sy:
+            if new_w / max(new_h, 1e-6) > aspect:
+                new_h = new_w / aspect
+            else:
+                new_w = new_h * aspect
+        elif sx:
+            new_h = new_w / aspect
+        elif sy:
+            new_w = new_h * aspect
+        # Fit the locked ratio inside the centered max rectangle.
+        if new_w > max_w:
+            new_w = max_w
+            new_h = new_w / aspect
+        if new_h > max_h:
+            new_h = max_h
+            new_w = new_h * aspect
+    else:
+        new_w = min(new_w, max_w)
+        new_h = min(new_h, max_h)
+
+    w_even = min(_even(new_w, min_size), int(max_w))
+    h_even = min(_even(new_h, min_size), int(max_h))
+    if aspect and aspect > 0:
+        # Correct slight even-rounding drift while staying within limits.
+        if w_even / max(h_even, 1) > aspect * 1.02:
+            h_even = min(_even(w_even / aspect, min_size), int(max_h))
+        elif w_even / max(h_even, 1) < aspect / 1.02:
+            w_even = min(_even(h_even * aspect, min_size), int(max_w))
+
+    nx = (iw - w_even) / 2.0
+    ny = (ih - h_even) / 2.0
+    return normalize_crop(nx, ny, w_even, h_even, iw, ih, min_size=min_size)
+
+
 def fit_aspect_crop(
     rect: tuple[int, int, int, int],
     image_width: int,

@@ -75,6 +75,7 @@ You can open the Visual editor:
 
 The **Crop** button right next to **Visual editor...** opens an interactive crop view of the selected video/image:
 
+- **Keep centered** is checked by default: resizing with any handle (or changing Width/Height/Aspect ratio) scales the crop symmetrically and keeps the rectangle in the center of the frame. Dragging inside the box (or drawing a new rectangle) unlocks it and switches to free positioning; checking it again recenters the crop.
 - Drag the crop rectangle to move it, drag its corner/edge handles to resize, or click and drag outside it to draw a new rectangle.
 - **Aspect ratio** lets you lock `16:9`, `9:16`, `4:3`, `3:4`, `1:1`, **Original** or leave it **Free**.
 - `X`, `Y`, **Width** and **Height** spin boxes show/accept exact source-pixel values (width/height stay even for safe yuv420p encoding).

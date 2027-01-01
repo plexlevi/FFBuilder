@@ -1,8 +1,10 @@
 from app.domain.crop_geometry import (
+    center_crop,
     crop_filter_string,
     fit_aspect_crop,
     move_crop,
     normalize_crop,
+    resize_centered_crop,
     resize_crop,
 )
 
@@ -52,3 +54,30 @@ def test_resize_crop_locked_aspect_keeps_ratio():
 
 def test_crop_filter_string_order():
     assert crop_filter_string((552, 0, 816, 1080)) == "crop=816:1080:552:0"
+
+
+def test_center_crop_keeps_size_and_centers():
+    assert center_crop((20, 30, 400, 300), 1920, 1080) == (
+        760,
+        390,
+        400,
+        300,
+    )
+
+
+def test_resize_centered_crop_stays_centered():
+    rect = resize_centered_crop((0, 0, 1920, 1080), "e", 1500, 0, 1920, 1080)
+    x, y, w, h = rect
+    assert x + w // 2 == 960
+    assert abs((y + h / 2) - 540) <= 1
+    assert w < 1920 and h == 1080
+
+
+def test_resize_centered_crop_locked_aspect_stays_centered():
+    rect = resize_centered_crop(
+        (656, 0, 608, 1080), "e", 700, 0, 1920, 1080, aspect=9 / 16
+    )
+    x, y, w, h = rect
+    assert abs(w / h - 9 / 16) < 0.02
+    assert abs((x + w / 2) - 960) <= 1
+    assert abs((y + h / 2) - 540) <= 1
