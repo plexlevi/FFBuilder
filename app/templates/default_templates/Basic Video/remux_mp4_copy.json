@@ -4,5 +4,5 @@
   "cmd": "ffmpeg -y -i {input} -map 0:v? -map 0:a? -c copy -movflags +faststart {output}",
   "output_suffix": "_remux",
   "output_extension": "mp4",
-  "order": 24
+  "order": 10
 }

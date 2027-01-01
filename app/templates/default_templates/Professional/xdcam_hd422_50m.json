@@ -1,8 +1,8 @@
 {
   "name": "XDCAM HD422 50 Mbps (MXF)",
   "desc": "Broadcast MXF: MPEG-2 4:2:2 50 Mbps 1920x1080 25p, PCM 48 kHz/24-bit stereo.",
-  "cmd": "ffmpeg -y -i {input} -vf \"scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2\" -c:v mpeg2video -pix_fmt yuv422p -b:v 50M -minrate 50M -maxrate 50M -bufsize 17825792 -r 25 -c:a pcm_s24le -ar 48000 -ac 2 -f mxf {output}",
+  "cmd": "ffmpeg -y -i {input} -vf \"scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2\" -c:v {codec:mpeg2video} -pix_fmt yuv422p -b:v 50M -minrate 50M -maxrate 50M -bufsize 17825792 -r 25 -c:a pcm_s24le -ar 48000 -ac 2 -f mxf {output}",
   "output_suffix": "_xdcam",
   "output_extension": "mxf",
-  "order": 7
+  "order": 44
 }

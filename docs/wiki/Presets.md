@@ -79,7 +79,7 @@ Everyday conversions:
 - **XDCAM HD422 50 Mbps (MXF)** — MPEG-2 4:2:2 50 Mbps 1920x1080 25p, PCM 48k/24 stereo, MXF.
 
 ### Video sound
-- **EBU R128** — existing preset: video copy, AAC 256k, loudnorm `I=-23`.
+- **EBU R128** — video copy, AAC 256k, loudnorm `I=-23`.
 - **Apple / Chromecast compatible audio** — `{compat_audio}` + `{compat_subs}`, copies video.
 - **Web / Streaming -14 LUFS** — video copy; all audio tracks AAC 256k stereo with loudnorm `I=-14:TP=-1.0:LRA=11`.
 - **Dialogue / Social -18 LUFS** — video copy; AAC 192k stereo, `I=-18:TP=-1.5:LRA=11`.
@@ -107,9 +107,6 @@ Everyday conversions:
 - **Embed subtitles as mov_text (MP4)** — copies video/audio, converts embedded subtitle tracks to `mov_text`.
 - **Extract first subtitle to SRT** — extracts first subtitle stream to `.srt`.
 
-### Watermark
-- **Watermark bottom-right** / **Watermark top-left** — overlays `{watermark_image}`, 200 px wide, video encoded at source bitrate with `{codec}`, AAC 192k. Uses `~/Documents/FFBuilder/watermark.png` if present, otherwise the bundled `assets/watermark.png`.
-
 ### Timecode
 - **Burn timecode — top left / top center / top right** — burns a running `HH:MM:SS:FF` timecode with `{burn_timecode:...}`: bundled Tuffy font, 48 px, no text border, `boxcolor=black@0.3` background box. Uses source start timecode/fps when available (otherwise `00:00:00:00`, 25 fps). Video encoded at source bitrate with `{codec}`. Requires `drawtext`/libfreetype.
 
@@ -124,8 +121,10 @@ Everyday conversions:
 - **PNG (Lossless)** — `-c:v png`.
 - **GIF**, **BMP**, **TIFF** — single-frame conversions.
 
-### Fixes
+### !Levi
+- **Extract all audio to mono WAVs** — `{map_channel}` split to mono 48 kHz/24-bit WAVs.
 - **Fix corrupt H264** — recodes broken captures with aggressive error detection; useful for files that were not stopped properly (glitches/long seeking).
+- **ProTools** — H.264 production settings at 15 Mbps with 720p scaling and AAC 320k (`.mov`).
 
 ## Custom watermark
 
@@ -135,4 +134,4 @@ Create the folder/file:
 ~/Documents/FFBuilder/watermark.png
 ```
 
-A transparent PNG is recommended (the bundled default is 480×160, rendered at 200 px wide in the presets). To change size/position, duplicate the Watermark preset and edit its `scale=200:-1` / `overlay=...` filter.
+A transparent PNG is recommended (the bundled default is 480×160, typically rendered at 200 px wide). To create a watermark preset, use the `{watermark_image}` placeholder and edit the `scale` / `overlay` filter in your custom preset (see [Overlays](Overlays.md)).

@@ -69,12 +69,13 @@ ffmpeg -y -i {input} -vn -map 0:s:0? -c:s srt {output}
 
 Works without libass.
 
-## Watermark
+## Watermark (macro)
 
-Category: **Watermark**
+Watermark overlay is available through the `{watermark_image}` placeholder for custom presets (the current default preset list does not include a dedicated Watermark category):
 
-- **Watermark bottom-right** — overlay `W-w-24 : H-h-24`
-- **Watermark top-left** — overlay `24 : 24`
+```text
+ffmpeg -y -i {input} -i {watermark_image} -filter_complex "[1:v]scale=200:-1[wm];[0:v][wm]overlay=W-w-24:H-h-24[outv]" -map "[outv]" -map 0:a? -c:v {codec} -b:v {bitrate} -pix_fmt yuv420p -c:a aac -b:a 192k -ar 48000 -movflags +faststart {output}
+```
 
 The watermark image is resolved by `{watermark_image}`:
 

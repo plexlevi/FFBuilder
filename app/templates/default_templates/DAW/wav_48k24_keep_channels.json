@@ -4,5 +4,5 @@
   "cmd": "ffmpeg -y -i {input} -vn -map 0:a:0? -c:a pcm_s24le -ar 48000 {output}",
   "output_suffix": "_48k24ch",
   "output_extension": "wav",
-  "order": 26
+  "order": 24
 }

@@ -4,5 +4,5 @@
   "cmd": "ffmpeg -y -i {input} -vn -map 0:a:0? -c:a ac3 -b:a 640k -ac 6 -ar 48000 {output}",
   "output_suffix": "_51",
   "output_extension": "ac3",
-  "order": 26
+  "order": 63
 }

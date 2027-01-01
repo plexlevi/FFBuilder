@@ -1,8 +1,8 @@
 {
   "name": "Web 1080p (H.264/AAC)",
   "desc": "Everyday web upload: 1080p H.264 CRF 23, AAC 160k, faststart.",
-  "cmd": "ffmpeg -y -i {input} -vf \"scale=-2:'min(1080,ih)'\" -c:v libx264 -preset medium -crf 23 -pix_fmt yuv420p -c:a aac -b:a 160k -ar 48000 -ac 2 -movflags +faststart {output}",
+  "cmd": "ffmpeg -y -i {input} -vf \"scale=-2:'min(1080,ih)'\" -c:v {codec} -preset medium -crf 23 -pix_fmt yuv420p -c:a aac -b:a 160k -ar 48000 -ac 2 -movflags +faststart {output}",
   "output_suffix": "_web1080",
   "output_extension": "mp4",
-  "order": 20
+  "order": 14
 }

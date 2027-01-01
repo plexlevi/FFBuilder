@@ -4,5 +4,5 @@
   "cmd": "ffmpeg -y -i {input} -vn -c:a aac -b:a 256k -ar 48000 -ac 2 {output}",
   "output_suffix": "",
   "output_extension": "m4a",
-  "order": 22
+  "order": 1
 }

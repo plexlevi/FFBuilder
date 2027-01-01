@@ -4,5 +4,5 @@
   "cmd": "ffmpeg -y -i {input} -vn -c:a flac -compression_level 5 {output}",
   "output_suffix": "",
   "output_extension": "flac",
-  "order": 25
+  "order": 0
 }

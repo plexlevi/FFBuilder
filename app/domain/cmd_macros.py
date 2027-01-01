@@ -950,6 +950,7 @@ def expand_codec(cmd: str, ffmpeg_bin: str = "") -> str:
     explicit = {
         "libx264", "libx265", "libsvtav1", "libaom-av1", "libvpx-vp9",
         "prores_ks", "dnxhd", "mpeg2video", "copy", "gif", "mjpeg",
+        "png", "bmp", "tiff", "webp",
     }
     aliases = {
         "h264": "h264", "avc": "h264", "x264": "h264", "h.264": "h264",

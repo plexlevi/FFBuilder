@@ -4,5 +4,5 @@
   "cmd": "ffmpeg -y -i {input} -vf \"fps=15,scale=480:-2:flags=lanczos,split[s0][s1];[s0]palettegen=max_colors=256[p];[s1][p]paletteuse=dither=bayer:bayer_scale=5\" -loop 0 {output}",
   "output_suffix": "_gif",
   "output_extension": "gif",
-  "order": 27
+  "order": 6
 }

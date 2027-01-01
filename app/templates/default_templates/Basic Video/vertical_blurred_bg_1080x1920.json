@@ -1,8 +1,8 @@
 {
   "name": "Vertical 9:16 blurred background",
   "desc": "Portrait 1080x1920 video with a blurred zoomed background and the full sharp frame centered; H.264 CRF 22, AAC 192k.",
-  "cmd": "ffmpeg -y -i {input} -filter_complex \"[0:v]split[fg][bg];[bg]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=40:10[bg];[fg]scale=1080:1920:force_original_aspect_ratio=decrease[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2[outv]\" -map \"[outv]\" -map 0:a? -c:v libx264 -preset medium -crf 22 -pix_fmt yuv420p -c:a aac -b:a 192k -ar 48000 -movflags +faststart {output}",
+  "cmd": "ffmpeg -y -i {input} -filter_complex \"[0:v]split[fg][bg];[bg]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=40:10[bg];[fg]scale=1080:1920:force_original_aspect_ratio=decrease[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2[outv]\" -map \"[outv]\" -map 0:a? -c:v {codec} -preset medium -crf 22 -pix_fmt yuv420p -c:a aac -b:a 192k -ar 48000 -movflags +faststart {output}",
   "output_suffix": "_verticalbg",
   "output_extension": "mp4",
-  "order": 28
+  "order": 13
 }

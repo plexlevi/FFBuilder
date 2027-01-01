@@ -4,5 +4,5 @@
   "cmd": "ffmpeg -y -i {input} -vn -map 0:a:0? -af loudnorm=I=-24:TP=-2.0:LRA=7 -c:a pcm_s24le -ar 48000 -ac 2 {output}",
   "output_suffix": "_lkfs24",
   "output_extension": "wav",
-  "order": 28
+  "order": 55
 }

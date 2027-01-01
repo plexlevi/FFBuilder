@@ -1,8 +1,8 @@
 {
   "name": "HEVC 4K 10-bit (H.265)",
   "desc": "Smaller 4K H.265 10-bit with AAC 256k and faststart.",
-  "cmd": "ffmpeg -y -i {input} -vf \"scale=-2:'min(2160,ih)'\" -c:v libx265 -preset medium -crf 24 -pix_fmt yuv420p10le -tag:v hvc1 -c:a aac -b:a 256k -ar 48000 -movflags +faststart {output}",
+  "cmd": "ffmpeg -y -i {input} -vf \"scale=-2:'min(2160,ih)'\" -c:v {codec:hevc} -preset medium -crf 24 -pix_fmt yuv420p10le -tag:v hvc1 -c:a aac -b:a 256k -ar 48000 -movflags +faststart {output}",
   "output_suffix": "_hevc4k",
   "output_extension": "mp4",
-  "order": 26
+  "order": 9
 }

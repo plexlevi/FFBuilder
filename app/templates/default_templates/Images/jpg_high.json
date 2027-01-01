@@ -4,5 +4,5 @@
   "cmd": "ffmpeg -y -i {input} -frames:v 1 -q:v 2 {output}",
   "output_suffix": "_jpg",
   "output_extension": "jpg",
-  "order": 0
+  "order": 32
 }

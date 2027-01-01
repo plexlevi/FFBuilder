@@ -4,5 +4,5 @@
   "cmd": "ffmpeg -y -i {input} -map 0:v? -c:v copy {recode_audio: -c:a pcm_s24le -ar 48000} -movflags +faststart {output}",
   "output_suffix": "_pcm",
   "output_extension": "mov",
-  "order": 24
+  "order": 23
 }

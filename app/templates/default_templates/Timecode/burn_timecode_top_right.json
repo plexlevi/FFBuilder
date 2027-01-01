@@ -4,5 +4,5 @@
   "cmd": "ffmpeg -y -i {input} {burn_timecode:top-right} -c:v {codec} -b:v {bitrate} -pix_fmt yuv420p -c:a aac -b:a 192k -ar 48000 -movflags +faststart {output}",
   "output_suffix": "_tc",
   "output_extension": "mp4",
-  "order": 2
+  "order": 53
 }

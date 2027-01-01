@@ -4,5 +4,5 @@
   "cmd": "ffmpeg -y -i {input} -vn -c:a libmp3lame -b:a 192k -ar 44100 -ac 2 {output}",
   "output_suffix": "",
   "output_extension": "mp3",
-  "order": 20
+  "order": 2
 }

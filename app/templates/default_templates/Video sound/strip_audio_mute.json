@@ -4,5 +4,5 @@
   "cmd": "ffmpeg -y -i {input} -map 0:v? -c:v copy -an -movflags +faststart {output}",
   "output_suffix": "_mute",
   "output_extension": "mp4",
-  "order": 25
+  "order": 62
 }

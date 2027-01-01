@@ -4,5 +4,5 @@
   "cmd": "ffmpeg -y -i {input} -frames:v 1 {output}",
   "output_suffix": "_tiff",
   "output_extension": "tiff",
-  "order": 5
+  "order": 34
 }

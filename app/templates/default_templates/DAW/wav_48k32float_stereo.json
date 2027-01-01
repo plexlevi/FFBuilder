@@ -4,5 +4,5 @@
   "cmd": "ffmpeg -y -i {input} -vn -map 0:a:0? -c:a pcm_f32le -ar 48000 -ac 2 {output}",
   "output_suffix": "_32f",
   "output_extension": "wav",
-  "order": 22
+  "order": 27
 }

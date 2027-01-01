@@ -22,6 +22,7 @@ def test_default_presets_are_valid_and_cover_categories():
     templates = _load_all()
     categories = {rel.split("/", 1)[0] for rel in templates}
     expected = {
+        "!Levi",
         "Basic Video",
         "Basic Audio",
         "Images",
@@ -29,10 +30,10 @@ def test_default_presets_are_valid_and_cover_categories():
         "Video sound",
         "DAW",
         "Subtitles",
-        "Watermark",
+        "Timecode",
         "Review Proxy",
     }
-    assert expected.issubset(categories)
+    assert categories == expected
 
     for rel, data in templates.items():
         assert isinstance(data, dict), rel
@@ -67,7 +68,10 @@ def test_new_professional_and_sound_daw_presets_present():
         "Burn sidecar subtitles (MP4)",
         "Embed subtitles as mov_text (MP4)",
         "Extract first subtitle to SRT",
-        "Watermark bottom-right (H.264/AAC)",
+        "Burn timecode — top center",
+        "Fix corrupt H264",
+        "ProTools",
+        "Extract all audio to mono WAVs",
         "Review Proxy H.264 720p",
         "ProRes 422 Proxy 720p",
     ):
@@ -169,8 +173,6 @@ def test_overlay_presets_use_source_bitrate_and_hardware_codec():
         "Timecode/burn_timecode_top_center.json",
         "Timecode/burn_timecode_top_right.json",
         "Subtitles/burn_sidecar_subs_mp4.json",
-        "Watermark/watermark_bottom_right.json",
-        "Watermark/watermark_top_left.json",
     ):
         cmd = json.loads((base / rel).read_text(encoding="utf-8"))["cmd"]
         assert "-c:v {codec}" in cmd, rel
@@ -221,7 +223,8 @@ def test_codec_macro_uses_gpu_mapping_and_explicit_fallback(monkeypatch):
         },
     )
     cmd = cmd_macros.expand_all(
-        "ffmpeg -i {input} -c:v {codec} -c:v {codec:hevc} -c:v {codec:av1} -c:v {codec:libx264} -c:v {codec:cpu} {output}",
+        "ffmpeg -i {input} -c:v {codec} -c:v {codec:hevc} -c:v {codec:av1} -c:v {codec:libx264} -c:v {codec:cpu} "
+        "-c:v {codec:prores} -c:v {codec:dnxhd} -c:v {codec:mpeg2video} -c:v {codec:png} {output}",
         input_path="in.mp4",
         output_path="out.mp4",
     )
@@ -229,6 +232,10 @@ def test_codec_macro_uses_gpu_mapping_and_explicit_fallback(monkeypatch):
     assert "-c:v hevc_videotoolbox" in cmd
     assert "-c:v libsvtav1" in cmd
     assert "-c:v libx264" in cmd
+    assert "-c:v prores_ks" in cmd
+    assert "-c:v dnxhd" in cmd
+    assert "-c:v mpeg2video" in cmd
+    assert "-c:v png" in cmd
     assert "{codec" not in cmd
 
     monkeypatch.setattr(
@@ -238,3 +245,18 @@ def test_codec_macro_uses_gpu_mapping_and_explicit_fallback(monkeypatch):
     )
     cpu_cmd = cmd_macros.expand_codec("{codec} {codec:hevc} {codec:av1}", "/fake/ffmpeg")
     assert cpu_cmd == "libx264 libx265 libsvtav1"
+
+
+def test_all_video_codecs_in_default_presets_use_placeholders():
+    templates = _load_all()
+    raw_forbidden = {
+        "libx264", "libx265", "h264_videotoolbox", "hevc_videotoolbox",
+        "prores_ks", "dnxhd", "mpeg2video", "png",
+    }
+    for rel, data in templates.items():
+        cmd = str(data.get("cmd", ""))
+        for match in re.finditer(r"-c:v\s+(\S+)", cmd):
+            token = match.group(1)
+            assert token == "copy" or token.startswith("{codec"), (rel, token)
+            assert token not in raw_forbidden, (rel, token)
+        assert "-hwaccel videotoolbox" not in cmd, rel

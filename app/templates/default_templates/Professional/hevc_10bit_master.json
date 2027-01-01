@@ -1,8 +1,8 @@
 {
   "name": "HEVC 10-bit Master (H.265)",
   "desc": "High quality 10-bit HEVC master: CRF 18 slow, AAC 320k, faststart.",
-  "cmd": "ffmpeg -y -i {input} -c:v libx265 -preset slow -crf 18 -pix_fmt yuv420p10le -tag:v hvc1 -c:a aac -b:a 320k -ar 48000 -movflags +faststart {output}",
+  "cmd": "ffmpeg -y -i {input} -c:v {codec:hevc} -preset slow -crf 18 -pix_fmt yuv420p10le -tag:v hvc1 -c:a aac -b:a 320k -ar 48000 -movflags +faststart {output}",
   "output_suffix": "_hevc10",
   "output_extension": "mp4",
-  "order": 5
+  "order": 40
 }

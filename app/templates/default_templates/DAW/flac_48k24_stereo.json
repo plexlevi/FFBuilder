@@ -4,5 +4,5 @@
   "cmd": "ffmpeg -y -i {input} -vn -map 0:a:0? -c:a flac -sample_fmt s32 -ar 48000 -ac 2 {output}",
   "output_suffix": "_flac",
   "output_extension": "flac",
-  "order": 27
+  "order": 20
 }

@@ -4,5 +4,5 @@
   "cmd": "ffmpeg -y -i {input} -map 0:v? -c:v copy {recode_audio: -c:a aac -b:a 192k -ar 48000 -ac 2 -af loudnorm=I=-16:TP=-1.0:LRA=11} -movflags +faststart {output}",
   "output_suffix": "_lufs16",
   "output_extension": "mp4",
-  "order": 22
+  "order": 61
 }

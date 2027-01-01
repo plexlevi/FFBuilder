@@ -24,7 +24,7 @@ Convert video, audio and images with ready-made presets, drag & drop a whole bat
 
 - **Easy mode first** — start up and convert in a few clicks: pick a format tile, adjust quality/resolution/audio, press **Convert**.
 - **One preset selector in both modes** — every built-in and user preset is available in Easy and Normal mode, organized by category.
-- **Professional presets included** — ProRes, DNxHR, HDR10, XDCAM HD422, EBU R128 / ATSC loudness, DAW stems, proxies, subtitles, watermark and timecode burn-in.
+- **Professional presets included** — ProRes, DNxHR, HDR10, XDCAM HD422, EBU R128 / ATSC loudness, DAW stems, proxies, subtitles and timecode burn-in.
 - **Real FFmpeg queue** — add multiple files, reorder, edit commands, handle existing outputs, stop/restart, and keep the queue across restarts.
 - **GPU acceleration** — uses VideoToolbox, NVENC, QuickTime/QuickSync or AMF when available, with automatic CPU fallback.
 - **Image conversion** — JPG, PNG, GIF, BMP and TIFF, with Easy-mode format switching, JPG quality and 10–400% aspect-preserving scaling.
@@ -63,10 +63,12 @@ Drop in a batch, reorder jobs by drag & drop, edit a single command, change outp
 | **Video sound** | Loudness normalization (-14 / -16 / -18 LUFS), EBU R128 -23 LUFS, ATSC A/85 -24 LKFS, dialogue mono WAV, mute, AC3 5.1 |
 | **DAW** | WAV 48k/24 stereo/mono/32-bit float, all streams to WAVs, 5.1 → stereo ITU stem, video copy + PCM MOV, ProRes guide, FLAC 48k/24 |
 | **Subtitles** | Burn sidecar .srt/.ass, embed as mov_text, extract first subtitle to SRT |
-| **Watermark** | Bottom-right / top-left overlay (bundled or custom PNG) |
 | **Timecode** | Burn running HH:MM:SS:FF timecode — top left, top center or top right |
 | **Review Proxy** | H.264 720p / 540p review copies, ProRes 422 Proxy 720p |
-| **Images** / **Fixes** | JPG, PNG, GIF, BMP, TIFF conversions and repair utilities |
+| **Images** | JPG, PNG, GIF, BMP, TIFF conversions |
+| **!Levi** | Personal favourites: Extract all audio to mono WAVs, Fix corrupt H264, ProTools |
+
+All video-encoding presets use the `{codec}` placeholder so they automatically pick the detected GPU encoder (VideoToolbox / NVENC / QuickTime / AMF) with CPU fallback.
 
 See the [Presets wiki page](docs/wiki/Presets.md) for the full list and details.
 

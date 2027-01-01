@@ -4,5 +4,5 @@
   "cmd": "ffmpeg -y -i {input} -frames:v 1 {output}",
   "output_suffix": "_bmp",
   "output_extension": "bmp",
-  "order": 4
+  "order": 29
 }

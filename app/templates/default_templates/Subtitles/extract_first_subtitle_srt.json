@@ -4,5 +4,5 @@
   "cmd": "ffmpeg -y -i {input} -vn -map 0:s:0? -c:s srt {output}",
   "output_suffix": "_sub",
   "output_extension": "srt",
-  "order": 2
+  "order": 50
 }

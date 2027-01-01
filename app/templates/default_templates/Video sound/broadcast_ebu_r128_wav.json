@@ -4,5 +4,5 @@
   "cmd": "ffmpeg -y -i {input} -vn -map 0:a:0? -af loudnorm=I=-23:TP=-1.3:LRA=18 -c:a pcm_s24le -ar 48000 -ac 2 {output}",
   "output_suffix": "_ebu23",
   "output_extension": "wav",
-  "order": 23
+  "order": 57
 }
