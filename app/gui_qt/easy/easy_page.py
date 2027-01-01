@@ -1034,6 +1034,12 @@ class EasyPage(QWidget):
     def set_video_section_enabled(self, enabled: bool) -> None:
         self.video_section.set_available(bool(enabled))
 
+    def set_audio_section_enabled(self, enabled: bool) -> None:
+        self.audio_section.set_available(bool(enabled))
+
+    def set_trim_section_enabled(self, enabled: bool) -> None:
+        self.trim_section.set_available(bool(enabled))
+
     def set_has_files(self, has_files: bool) -> None:
         has_files = bool(has_files)
         if has_files == self._has_files:

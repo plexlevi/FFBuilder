@@ -536,5 +536,18 @@
   "Delete originals": "Eredetik törlése",
   "Estimated out: ~ {var}": "Becsült kimenet: ~ {var}",
   "Estimated out: —": "Becsült kimenet: —",
-  "Loading metadata...": "Metaadatok betöltése..."
+  "Loading metadata...": "Metaadatok betöltése...",
+  "Image": "Kép",
+  "JPG (image)": "JPG (kép)",
+  "JPEG image. Quality is set with the Quality slider.": "JPEG kép. A minőséget a Minőség csúszka állítja.",
+  "PNG (image, lossless)": "PNG (kép, veszteségmentes)",
+  "Lossless PNG image.": "Veszteségmentes PNG kép.",
+  "GIF (image)": "GIF (kép)",
+  "GIF image.": "GIF kép.",
+  "BMP (image)": "BMP (kép)",
+  "Uncompressed BMP image.": "Tömörítetlen BMP kép.",
+  "TIFF (image, lossless)": "TIFF (kép, veszteségmentes)",
+  "Lossless TIFF image.": "Veszteségmentes TIFF kép.",
+  "— (image)": "— (kép)",
+  "Image conversion (CPU)": "Képkonverzió (CPU)"
 }

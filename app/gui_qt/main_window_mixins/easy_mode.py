@@ -359,6 +359,10 @@ class EasyModeMixin:
     def _update_easy_gpu_status(self) -> None:
         if not hasattr(self, "easy_page"):
             return
+        preset = preset_by_id(self.easy_page.current_preset_id())
+        if preset.is_image:
+            self.easy_page.set_gpu_status(trs("Image conversion (CPU)"), False)
+            return
         target = self._easy_encoding_target()
         if target.gpu_available:
             text = trs("GPU acceleration active: {var}").replace(
@@ -468,7 +472,7 @@ class EasyModeMixin:
 
     def _on_easy_quality_changed(self, value: int) -> None:
         preset = preset_by_id(self.easy_page.current_preset_id())
-        if preset.supports_quality:
+        if preset.supports_quality and preset.supports_bitrate:
             kbps = estimate_quality_bitrate_kbps(
                 preset,
                 value,
@@ -663,7 +667,9 @@ class EasyModeMixin:
             ]
             current_codec = preset.kind if preset.kind in codecs else codecs[0]
         else:
-            codec_options = [("— (audio only)", "none")]
+            codec_options = [(
+                "— (image)" if preset.is_image else "— (audio only)", "none"
+            )]
             current_codec = "none"
         page.set_video_codec_options(codec_options, current_codec)
 
@@ -686,23 +692,26 @@ class EasyModeMixin:
         codec_id = options.audio_codec or default_audio_codec(preset)
         lossless = codec_id in ("pcm_s16le", "pcm_s24le", "flac")
         no_audio = codec_id == "no_audio"
+        is_image = preset.is_image
+        is_audio = preset.kind in ("mp3", "wav", "flac")
+        has_audio_section = preset.is_video or is_audio
         self.easy_page.set_controls_enabled(
             video_codec=preset.is_video,
-            resolution=preset.is_video,
+            resolution=preset.is_video or is_image,
             fps=preset.is_video,
             quality=preset.supports_quality,
             target_bitrate=preset.supports_bitrate,
             speed=preset.kind in ("h264", "hevc", "vp9"),
             profile=preset.kind in ("h264", "hevc"),
-            audio_codec=True,
-            audio_bitrate=not lossless and not no_audio,
-            channels=not no_audio,
-            sample_rate=not no_audio,
-            loudnorm=not no_audio,
+            audio_codec=has_audio_section,
+            audio_bitrate=has_audio_section and not lossless and not no_audio,
+            channels=has_audio_section and not no_audio,
+            sample_rate=has_audio_section and not no_audio,
+            loudnorm=has_audio_section and not no_audio,
             audio_tracks=preset.is_video and not no_audio,
-            trim_start=True,
-            trim_end=True,
-            full_length=True,
+            trim_start=not is_image,
+            trim_end=not is_image,
+            full_length=not is_image,
             faststart=preset.output_extension in ("mp4", "mov"),
         )
 
@@ -713,7 +722,7 @@ class EasyModeMixin:
         # When the preset (codec) changes and a numeric target bitrate is set,
         # move the quality slider to the matching position for the new codec.
         prev_preset_id = getattr(self, "_easy_applied_preset_id", None)
-        if preset.supports_quality and preset.id != prev_preset_id:
+        if preset.supports_quality and preset.supports_bitrate and preset.id != prev_preset_id:
             raw_bitrate = self.easy_page.current_target_bitrate()
             if str(raw_bitrate).isdigit():
                 quality = quality_for_bitrate_kbps(
@@ -759,7 +768,10 @@ class EasyModeMixin:
         self._update_command_mode_visual()
         self._update_preset_button_text()
         self._update_easy_option_states(preset, options)
-        self.easy_page.set_video_section_enabled(preset.is_video)
+        is_audio = preset.kind in ("mp3", "wav", "flac")
+        self.easy_page.set_video_section_enabled(preset.is_video or preset.is_image)
+        self.easy_page.set_audio_section_enabled(preset.is_video or is_audio)
+        self.easy_page.set_trim_section_enabled(preset.is_video or is_audio)
         self.easy_page.set_output_path_text(self.output_path_line.text())
         self._update_easy_filename_pattern()
         self._update_easy_estimate()
@@ -907,7 +919,11 @@ class EasyModeMixin:
         return current not in base_ids
 
     def _recompute_derived_bitrate_if_needed(self, preset) -> None:
-        if not preset.supports_quality or not self._easy_is_derived_bitrate():
+        if (
+            not preset.supports_quality
+            or not preset.supports_bitrate
+            or not self._easy_is_derived_bitrate()
+        ):
             return
         kbps = estimate_quality_bitrate_kbps(
             preset,
@@ -934,7 +950,7 @@ class EasyModeMixin:
                 duration = float(info.get("__duration_seconds", 0.0) or 0.0)
             except (TypeError, ValueError):
                 duration = 0.0
-            if duration <= 0.0:
+            if duration <= 0.0 and not preset.is_image:
                 continue
             width, height = self._parse_resolution(info.get("resolution", ""))
             fps = self._parse_fps(info.get("fps", ""))

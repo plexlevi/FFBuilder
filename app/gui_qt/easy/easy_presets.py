@@ -19,7 +19,7 @@ class EasyPreset:
     id: str
     label: str
     description: str
-    kind: str  # h264 | hevc | prores | vp9 | mp3 | m4a | wav | flac
+    kind: str  # h264 | hevc | prores | vp9 | mp3 | wav | flac | jpg | png | gif | bmp | tiff
     output_extension: str = "mp4"
     output_suffix: str = "_converted"
 
@@ -28,12 +28,16 @@ class EasyPreset:
         return self.kind in ("h264", "hevc", "prores", "vp9")
 
     @property
+    def is_image(self) -> bool:
+        return self.kind in ("jpg", "png", "gif", "bmp", "tiff")
+
+    @property
     def supports_gpu(self) -> bool:
         return self.kind in ("h264", "hevc")
 
     @property
     def supports_quality(self) -> bool:
-        return self.kind in ("h264", "hevc", "vp9")
+        return self.kind in ("h264", "hevc", "vp9", "jpg")
 
     @property
     def supports_bitrate(self) -> bool:
@@ -84,9 +88,13 @@ EASY_FORMAT_TILES: tuple[tuple[str, str, str, str], ...] = (
     ("mkv", "MKV", "H.264", "mkv_h264"),
     ("webm", "WebM", "VP9", "webm_vp9"),
     ("mp3", "MP3", "Audio", "mp3"),
-    ("m4a", "M4A", "AAC", "m4a"),
     ("wav", "WAV", "PCM", "wav"),
     ("flac", "FLAC", "Lossless", "flac"),
+    ("jpg", "JPG", "Image", "jpg"),
+    ("png", "PNG", "Lossless", "png"),
+    ("gif", "GIF", "Image", "gif"),
+    ("bmp", "BMP", "Image", "bmp"),
+    ("tiff", "TIFF", "Image", "tiff"),
 )
 
 # (id, label, height cap in pixels; 0 = keep original resolution)
@@ -235,13 +243,6 @@ EASY_PRESETS: tuple[EasyPreset, ...] = (
         output_extension="mp3",
     ),
     EasyPreset(
-        id="m4a",
-        label="M4A (AAC audio)",
-        description="AAC audio in M4A container.",
-        kind="m4a",
-        output_extension="m4a",
-    ),
-    EasyPreset(
         id="wav",
         label="WAV (audio)",
         description="Uncompressed PCM audio, 24-bit.",
@@ -255,6 +256,46 @@ EASY_PRESETS: tuple[EasyPreset, ...] = (
         kind="flac",
         output_extension="flac",
     ),
+    EasyPreset(
+        id="jpg",
+        label="JPG (image)",
+        description="JPEG image. Quality is set with the Quality slider.",
+        kind="jpg",
+        output_extension="jpg",
+        output_suffix="_jpg",
+    ),
+    EasyPreset(
+        id="png",
+        label="PNG (image, lossless)",
+        description="Lossless PNG image.",
+        kind="png",
+        output_extension="png",
+        output_suffix="_png",
+    ),
+    EasyPreset(
+        id="gif",
+        label="GIF (image)",
+        description="GIF image.",
+        kind="gif",
+        output_extension="gif",
+        output_suffix="_gif",
+    ),
+    EasyPreset(
+        id="bmp",
+        label="BMP (image)",
+        description="Uncompressed BMP image.",
+        kind="bmp",
+        output_extension="bmp",
+        output_suffix="_bmp",
+    ),
+    EasyPreset(
+        id="tiff",
+        label="TIFF (image, lossless)",
+        description="Lossless TIFF image.",
+        kind="tiff",
+        output_extension="tiff",
+        output_suffix="_tiff",
+    ),
 )
 
 # Old preset ids mapped to current presets.
@@ -266,7 +307,8 @@ _PRESET_ALIASES = {
     "mkv": "mkv_h264",
     "webm": "webm_vp9",
     "mp3_audio": "mp3",
-    "m4a_audio": "m4a",
+    "m4a": "mp3",
+    "m4a_audio": "mp3",
     "wav_audio": "wav",
     "flac_audio": "flac",
 }
@@ -302,7 +344,10 @@ def preset_by_id(preset_id: str | None) -> EasyPreset:
 def tile_id_for_preset(preset_id: str) -> str:
     """Return the visible format tile id for a (possibly hidden) preset id."""
     wanted = _PRESET_ALIASES.get(str(preset_id or ""), str(preset_id or ""))
-    if wanted in ("mp4_h264", "mp4_hevc", "mov_prores", "mp3", "m4a", "wav", "flac"):
+    if wanted in (
+        "mp4_h264", "mp4_hevc", "mov_prores", "mp3", "wav", "flac",
+        "jpg", "png", "gif", "bmp", "tiff",
+    ):
         return wanted
     if wanted.startswith("mov_"):
         return "mov_prores"
@@ -365,12 +410,12 @@ def audio_codec_options(preset: EasyPreset) -> tuple[tuple[str, str], ...]:
         )
     if preset.kind == "mp3":
         return (("MP3", "mp3"),)
-    if preset.kind == "m4a":
-        return (("AAC", "aac"),)
     if preset.kind == "wav":
         return (("PCM (uncompressed)", "pcm_s24le"),)
     if preset.kind == "flac":
         return (("FLAC (lossless)", "flac"),)
+    if preset.is_image:
+        return (("No audio", "no_audio"),)
     return (("AAC", "aac"),)
 
 
@@ -442,6 +487,12 @@ def _clamp_quality(quality: float) -> int:
     except (TypeError, ValueError):
         value = 60
     return max(0, min(100, value))
+
+
+def image_quality_scale(quality: float) -> int:
+    """Map the 0-100 Easy quality slider to FFmpeg's JPEG ``-q:v`` scale."""
+    q = _clamp_quality(quality) / 100.0
+    return max(2, min(31, int(round(2 + ((1.0 - q) ** 2) * 29))))
 
 
 def parse_time_seconds(text: object) -> float | None:
@@ -823,6 +874,19 @@ def build_preset_command(
     audio_args = _audio_args(preset, audio, opts)
     seek_arg, duration_arg = _trim_args(opts)
 
+    if preset.is_image:
+        filters: list[str] = []
+        if res_h > 0:
+            filters.append(f"scale=-2:'min({int(res_h)},ih)'")
+        vf_arg = f" -vf \"{','.join(filters)}\"" if filters else ""
+        if preset.kind == "jpg":
+            fmt_args = f" -frames:v 1 -an -q:v {image_quality_scale(opts.quality)}"
+        elif preset.kind == "png":
+            fmt_args = " -frames:v 1 -an -c:v png"
+        else:
+            fmt_args = " -frames:v 1 -an"
+        return f"ffmpeg -i {{input}}{vf_arg}{fmt_args} {{output}}"
+
     if preset.kind in ("h264", "hevc", "prores", "vp9"):
         video_args = (
             f"-c:v prores_ks -profile:v 2 -pix_fmt yuv422p10le"
@@ -905,10 +969,26 @@ def estimate_output_bytes(
 ) -> int:
     """Rough estimate of the output file size in bytes for one file."""
     opts = options or EasyEncodeOptions()
+    res_h = resolution_height(opts.resolution)
+    if preset.is_image:
+        width, height = _effective_dimensions(source_width, source_height, res_h)
+        pixels = max(1, width * height)
+        if preset.kind == "jpg":
+            qscale = image_quality_scale(opts.quality)
+            bpp = 0.30 * (((32.0 - qscale) / 31.0) ** 1.7) + 0.03
+            return max(1, int(pixels * bpp))
+        if preset.kind == "png":
+            return max(1, int(pixels * 1.8))
+        if preset.kind == "gif":
+            return max(1, int(pixels * 0.25))
+        if preset.kind == "bmp":
+            return max(1, int(pixels * 3.0 + 54))
+        if preset.kind == "tiff":
+            return max(1, int(pixels * 2.5))
+        return max(1, int(pixels * 0.5))
     duration = _trimmed_duration(opts, float(duration_seconds or 0.0))
     if duration <= 0.0:
         return 0
-    res_h = resolution_height(opts.resolution)
     channels_default = max(1, int(audio_channels or 2))
     fps = float(source_fps) if source_fps and source_fps > 0 else 30.0
     if str(opts.fps or "original") != "original":
