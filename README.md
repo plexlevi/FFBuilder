@@ -18,11 +18,11 @@ It has two modes: a simple converter (**Easy**) and a full editor with presets, 
 ## Installation
 
 <p align="center">
-  <a href="https://github.com/plexlevi/FFBuilder/releases/download/v1.8.9/FFBuilder-1.8.9-windows-setup.exe">
+  <a href="https://github.com/plexlevi/FFBuilder/releases/download/v1.8.10/FFBuilder-1.8.10-windows-setup.exe">
     <img src="docs/badges/download-windows.png" width="220" height="28" alt="Download for Windows">
   </a>
   <br><br>
-  <a href="https://github.com/plexlevi/FFBuilder/releases/download/v1.8.9/FFBuilder-1.8.9-macos.dmg">
+  <a href="https://github.com/plexlevi/FFBuilder/releases/download/v1.8.10/FFBuilder-1.8.10-macos.dmg">
     <img src="docs/badges/download-macos.png" width="220" height="28" alt="Download for macOS (Apple Silicon)">
   </a>
   <br><br>
