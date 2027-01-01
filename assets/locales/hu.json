@@ -627,5 +627,6 @@
   "Output preview": "Kimeneti előnézet",
   "Could not decode the preview frame.": "Az előnézeti képkocka dekódolása nem sikerült.",
   "Could not load the preview frame.": "Az előnézeti képkocka betöltése nem sikerült.",
-  "Drag the rectangle or its handles. Image stays unmodified until Add.": "Húzd a téglalapot vagy a fogantyúit. A kép az Add gombig változatlan marad."
+  "Drag the rectangle or its handles. Image stays unmodified until Add.": "Húzd a téglalapot vagy a fogantyúit. A kép az Add gombig változatlan marad.",
+  "Loading video preview...": "Videó előnézet betöltése..."
 }

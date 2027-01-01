@@ -7,16 +7,26 @@ from __future__ import annotations
 import math
 from pathlib import Path
 
-from PySide6.QtCore import QPointF, QRectF, Qt, Signal
+from PySide6.QtCore import (
+    QObject,
+    QPointF,
+    QRectF,
+    QRunnable,
+    Qt,
+    QThreadPool,
+    Signal,
+)
 from PySide6.QtGui import QColor, QImage, QPainter, QPen
 from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
     QHBoxLayout,
     QLabel,
+    QProgressBar,
     QPushButton,
     QSizePolicy,
     QSpinBox,
+    QStackedWidget,
     QVBoxLayout,
     QWidget,
 )
@@ -404,6 +414,34 @@ class CropPreviewWidget(QWidget):
         painter.drawRect(target)
 
 
+class _CropFrameWorkerSignals(QObject):
+    loaded = Signal(bytes)
+    failed = Signal(str)
+
+
+class _CropFrameWorker(QRunnable):
+    """Extract the dialog preview frame off the UI thread."""
+
+    def __init__(self, path: str, ffmpeg_bin: str, duration_seconds: float) -> None:
+        super().__init__()
+        self._path = path
+        self._ffmpeg_bin = ffmpeg_bin
+        self._duration_seconds = duration_seconds
+        self.signals = _CropFrameWorkerSignals()
+
+    def run(self) -> None:
+        try:
+            png = extract_preview_frame(
+                self._path,
+                self._ffmpeg_bin,
+                duration_seconds=self._duration_seconds,
+            )
+        except Exception as exc:
+            self.signals.failed.emit(str(exc))
+            return
+        self.signals.loaded.emit(bytes(png))
+
+
 class CropDialog(QDialog):
     """Interactive crop editor for the currently selected video/image."""
 
@@ -422,26 +460,16 @@ class CropDialog(QDialog):
         self.setMinimumSize(820, 540)
         self._input_path = str(input_path or "")
         self._ffmpeg_bin = str(ffmpeg_bin or "")
+        self._duration_seconds = float(duration_seconds or 0.0)
         self._image = QImage()
         self._error_text = ""
         self._syncing = False
+        self._cancelled = False
+        self._worker: _CropFrameWorker | None = None
         self._canvas: CropCanvas | None = None
-
-        try:
-            png = extract_preview_frame(
-                self._input_path,
-                self._ffmpeg_bin,
-                duration_seconds=duration_seconds,
-            )
-            image = QImage.fromData(png, "PNG")
-            if image.isNull():
-                raise RuntimeError(trs("Could not decode the preview frame."))
-            self._image = image
-        except Exception as exc:
-            self._error_text = str(exc)
-            return
-
-        self._build_ui()
+        self._editor_page: QWidget | None = None
+        self._build_shell_ui()
+        self._start_frame_load()
 
     @property
     def has_frame(self) -> bool:
@@ -459,8 +487,70 @@ class CropDialog(QDialog):
     def exec(self) -> int:
         return exec_with_backdrop(self)
 
-    # -- UI -----------------------------------------------------------------
-    def _build_ui(self) -> None:
+    def done(self, result: int) -> None:  # noqa: D401
+        self._cancelled = True
+        super().done(result)
+
+    # -- loading ------------------------------------------------------------
+    def _start_frame_load(self) -> None:
+        worker = _CropFrameWorker(
+            self._input_path, self._ffmpeg_bin, self._duration_seconds
+        )
+        worker.signals.loaded.connect(self._on_frame_loaded)
+        worker.signals.failed.connect(self._on_frame_failed)
+        self._worker = worker
+        QThreadPool.globalInstance().start(worker)
+
+    def _on_frame_loaded(self, png: bytes) -> None:
+        if self._cancelled:
+            return
+        self._worker = None
+        image = QImage.fromData(bytes(png), "PNG")
+        if image.isNull():
+            self._on_frame_failed(trs("Could not decode the preview frame."))
+            return
+        self._image = image
+        self._error_text = ""
+        self._source_info.setText(
+            f"{Path(self._input_path).name}   •   "
+            f"{self._image.width()} × {self._image.height()}"
+        )
+        self._editor_page = self._build_editor_page()
+        self._stack.addWidget(self._editor_page)
+        self._stack.setCurrentWidget(self._editor_page)
+        self._hint_label.setText(
+            trs("Drag the rectangle or its handles. Image stays unmodified until Add.")
+        )
+        self._add_button.setEnabled(True)
+
+    def _on_frame_failed(self, message: str) -> None:
+        if self._cancelled:
+            return
+        self._worker = None
+        self._error_text = str(message or trs("Could not load the preview frame."))
+        page = QWidget(self)
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(40, 40, 40, 40)
+        layout.setSpacing(10)
+        layout.addStretch(1)
+        title = QLabel(trs("Could not load the preview frame."), page)
+        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        title.setStyleSheet("font-size: 14pt; font-weight: 600;")
+        layout.addWidget(title)
+        detail = QLabel(self._error_text, page)
+        detail.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        detail.setWordWrap(True)
+        detail.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        detail.setStyleSheet("font-size: 11pt; opacity: 0.8;")
+        layout.addWidget(detail)
+        layout.addStretch(1)
+        self._stack.addWidget(page)
+        self._stack.setCurrentWidget(page)
+        self._hint_label.setText("")
+        self._add_button.setEnabled(False)
+
+    # -- UI shell -----------------------------------------------------------
+    def _build_shell_ui(self) -> None:
         outer = QVBoxLayout(self)
         outer.setContentsMargins(20, 42, 20, 16)
         outer.setSpacing(10)
@@ -471,12 +561,66 @@ class CropDialog(QDialog):
         title.setStyleSheet("font-size: 16pt; font-weight: 600;")
         header_row.addWidget(title)
         header_row.addStretch(1)
-        source_info = QLabel(
-            f"{Path(self._input_path).name}   •   {self._image.width()} × {self._image.height()}",
-            self,
-        )
-        header_row.addWidget(source_info)
+        self._source_info = QLabel(Path(self._input_path).name, self)
+        header_row.addWidget(self._source_info)
         outer.addLayout(header_row)
+
+        self._stack = QStackedWidget(self)
+        loading_page = QWidget(self)
+        loading_layout = QVBoxLayout(loading_page)
+        loading_layout.setContentsMargins(40, 40, 40, 40)
+        loading_layout.setSpacing(12)
+        loading_layout.addStretch(1)
+        loading_label = QLabel(trs("Loading video preview..."), loading_page)
+        loading_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        loading_label.setStyleSheet("font-size: 14pt; font-weight: 600;")
+        loading_layout.addWidget(loading_label)
+        progress = QProgressBar(loading_page)
+        progress.setRange(0, 0)
+        progress.setTextVisible(False)
+        progress.setFixedHeight(6)
+        progress.setMaximumWidth(280)
+        progress_row = QHBoxLayout()
+        progress_row.setContentsMargins(0, 0, 0, 0)
+        progress_row.addStretch(1)
+        progress_row.addWidget(progress)
+        progress_row.addStretch(1)
+        loading_layout.addLayout(progress_row)
+        loading_file = QLabel(Path(self._input_path).name, loading_page)
+        loading_file.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        loading_file.setStyleSheet("font-size: 11pt; opacity: 0.7;")
+        loading_layout.addWidget(loading_file)
+        loading_layout.addStretch(1)
+        self._stack.addWidget(loading_page)
+        self._stack.setCurrentWidget(loading_page)
+        outer.addWidget(self._stack, 1)
+
+        footer = QHBoxLayout()
+        footer.setContentsMargins(0, 0, 0, 0)
+        footer.setSpacing(8)
+        self._hint_label = QLabel("", self)
+        self._hint_label.setWordWrap(True)
+        self._hint_label.setStyleSheet("font-size: 10pt; opacity: 0.75;")
+        footer.addWidget(self._hint_label, 1)
+        self._cancel_button = QPushButton(trs("Cancel"), self)
+        self._cancel_button.setObjectName("cropCancelButton")
+        self._cancel_button.setAutoDefault(False)
+        self._cancel_button.clicked.connect(self.reject)
+        footer.addWidget(self._cancel_button)
+        self._add_button = QPushButton(trs("Add"), self)
+        self._add_button.setObjectName("cropAddButton")
+        self._add_button.setDefault(True)
+        self._add_button.setEnabled(False)
+        self._add_button.clicked.connect(self.accept)
+        footer.addWidget(self._add_button)
+        outer.addLayout(footer)
+
+    # -- editor page --------------------------------------------------------
+    def _build_editor_page(self) -> QWidget:
+        page = QWidget(self)
+        page_layout = QVBoxLayout(page)
+        page_layout.setContentsMargins(0, 0, 0, 0)
+        page_layout.setSpacing(0)
 
         content_row = QHBoxLayout()
         content_row.setContentsMargins(0, 0, 0, 0)
@@ -486,7 +630,7 @@ class CropDialog(QDialog):
         left_column.setContentsMargins(0, 0, 0, 0)
         left_column.setSpacing(8)
 
-        self._canvas = CropCanvas(self._image, self)
+        self._canvas = CropCanvas(self._image, page)
         self._canvas.crop_changed.connect(self._on_canvas_changed)
         left_column.addWidget(self._canvas, 1)
 
@@ -497,10 +641,10 @@ class CropDialog(QDialog):
         aspect_wrap = QVBoxLayout()
         aspect_wrap.setContentsMargins(0, 0, 0, 0)
         aspect_wrap.setSpacing(2)
-        aspect_lbl = QLabel(trs("Aspect ratio"), self)
+        aspect_lbl = QLabel(trs("Aspect ratio"), page)
         aspect_lbl.setStyleSheet("font-size: 10pt;")
         aspect_wrap.addWidget(aspect_lbl)
-        self._aspect_combo = QComboBox(self)
+        self._aspect_combo = QComboBox(page)
         self._aspect_combo.setProperty("no_translate", True)
         self._aspect_combo.addItem(trs("Free"), 0.0)
         self._aspect_combo.addItem("16:9", 16.0 / 9.0)
@@ -530,7 +674,7 @@ class CropDialog(QDialog):
             wrap = QVBoxLayout()
             wrap.setContentsMargins(0, 0, 0, 0)
             wrap.setSpacing(2)
-            lbl = QLabel(trs(label), self)
+            lbl = QLabel(trs(label), page)
             lbl.setStyleSheet("font-size: 10pt;")
             wrap.addWidget(lbl)
             wrap.addWidget(spin)
@@ -542,20 +686,20 @@ class CropDialog(QDialog):
         right_column = QVBoxLayout()
         right_column.setContentsMargins(0, 0, 0, 0)
         right_column.setSpacing(8)
-        preview_title = QLabel(trs("Output preview"), self)
+        preview_title = QLabel(trs("Output preview"), page)
         preview_title.setStyleSheet("font-size: 11pt; font-weight: 600;")
         right_column.addWidget(preview_title)
         self._preview_widget = CropPreviewWidget(
-            self._image, self._canvas.crop, self
+            self._image, self._canvas.crop, page
         )
         right_column.addWidget(self._preview_widget, 1)
-        self._info_label = QLabel("", self)
+        self._info_label = QLabel("", page)
         self._info_label.setStyleSheet("font-size: 11pt; font-weight: 600;")
         right_column.addWidget(self._info_label)
-        self._ratio_label = QLabel("", self)
+        self._ratio_label = QLabel("", page)
         self._ratio_label.setStyleSheet("font-size: 10pt; opacity: 0.8;")
         right_column.addWidget(self._ratio_label)
-        self._crop_label = QLabel("", self)
+        self._crop_label = QLabel("", page)
         self._crop_label.setTextInteractionFlags(
             Qt.TextInteractionFlag.TextSelectableByMouse
         )
@@ -566,31 +710,10 @@ class CropDialog(QDialog):
         )
         right_column.addWidget(self._crop_label)
         content_row.addLayout(right_column, 2)
-        outer.addLayout(content_row, 1)
-
-        footer = QHBoxLayout()
-        footer.setContentsMargins(0, 0, 0, 0)
-        footer.setSpacing(8)
-        hint = QLabel(
-            trs("Drag the rectangle or its handles. Image stays unmodified until Add."),
-            self,
-        )
-        hint.setWordWrap(True)
-        hint.setStyleSheet("font-size: 10pt; opacity: 0.75;")
-        footer.addWidget(hint, 1)
-        self._cancel_button = QPushButton(trs("Cancel"), self)
-        self._cancel_button.setObjectName("cropCancelButton")
-        self._cancel_button.setAutoDefault(False)
-        self._cancel_button.clicked.connect(self.reject)
-        footer.addWidget(self._cancel_button)
-        self._add_button = QPushButton(trs("Add"), self)
-        self._add_button.setObjectName("cropAddButton")
-        self._add_button.setDefault(True)
-        self._add_button.clicked.connect(self.accept)
-        footer.addWidget(self._add_button)
-        outer.addLayout(footer)
+        page_layout.addLayout(content_row, 1)
 
         self._on_canvas_changed()
+        return page
 
     def _make_spin(
         self, minimum: int, maximum: int, value: int, *, step: int = 1
@@ -605,6 +728,8 @@ class CropDialog(QDialog):
 
     # -- sync ---------------------------------------------------------------
     def _on_aspect_changed(self, _index: int) -> None:
+        if self._canvas is None:
+            return
         data = self._aspect_combo.currentData()
         try:
             aspect = float(data or 0.0)
@@ -613,10 +738,11 @@ class CropDialog(QDialog):
         self._canvas.set_aspect_ratio(aspect if aspect > 0 else None)
 
     def _on_canvas_changed(self) -> None:
-        self._sync_from_crop(self._canvas.crop)
+        if self._canvas is not None:
+            self._sync_from_crop(self._canvas.crop)
 
     def _sync_from_crop(self, crop: tuple[int, int, int, int]) -> None:
-        if self._syncing:
+        if self._syncing or not self.has_frame:
             return
         self._syncing = True
         try:
@@ -640,7 +766,7 @@ class CropDialog(QDialog):
             self._syncing = False
 
     def _on_spin_changed(self, _value: int) -> None:
-        if self._syncing or not self.has_frame:
+        if self._syncing or not self.has_frame or self._canvas is None:
             return
         crop = normalize_crop(
             self._x_spin.value(),

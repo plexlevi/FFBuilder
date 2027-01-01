@@ -225,24 +225,12 @@ class RunFlowMixin:
 
         from app.gui_qt.dialogs.crop_dialog import CropDialog
 
-        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
-        try:
-            dlg = CropDialog(
-                path,
-                ffmpeg_bin=ffmpeg_bin,
-                duration_seconds=duration,
-                parent=self,
-            )
-        finally:
-            QApplication.restoreOverrideCursor()
-
-        if not dlg.has_frame:
-            QMessageBox.warning(
-                self,
-                trs("Crop"),
-                dlg.error_text or trs("Could not load the preview frame."),
-            )
-            return
+        dlg = CropDialog(
+            path,
+            ffmpeg_bin=ffmpeg_bin,
+            duration_seconds=duration,
+            parent=self,
+        )
         if dlg.exec() == QDialog.DialogCode.Accepted:
             crop_filter = dlg.crop_filter()
             if crop_filter:
