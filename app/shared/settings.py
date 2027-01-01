@@ -35,6 +35,7 @@ _DEFAULTS: dict = {
     "auto_apply_last_preset": True,
     "last_used_preset_name": "",
     "last_open_dir": "",
+    "recent_files": [],
     "auto_check_updates": True,
     "skip_update_version": "",
     "auto_delete_log": True,

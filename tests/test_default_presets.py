@@ -28,6 +28,9 @@ def test_default_presets_are_valid_and_cover_categories():
         "Professional",
         "Video sound",
         "DAW",
+        "Subtitles",
+        "Watermark",
+        "Review Proxy",
     }
     assert expected.issubset(categories)
 
@@ -56,5 +59,53 @@ def test_new_professional_and_sound_daw_presets_present():
         "Video copy + PCM 48k/24 audio (MOV)",
         "All audio streams to stereo WAVs (48k/24)",
         "WAV 48k 24-bit Stereo",
+        "HDR10 HEVC 10-bit (HDR master)",
+        "HDR / Dolby Vision → SDR 1080p (tone map)",
+        "Broadcast ATSC A/85 -24 LKFS",
+        "5.1 → Stereo ITU stem (48k/24 WAV)",
+        "Vertical 9:16 blurred background",
+        "Burn sidecar subtitles (MP4)",
+        "Embed subtitles as mov_text (MP4)",
+        "Extract first subtitle to SRT",
+        "Watermark bottom-right (H.264/AAC)",
+        "Review Proxy H.264 720p",
+        "ProRes 422 Proxy 720p",
     ):
         assert expected in names
+
+
+def test_subtitle_and_watermark_macros(tmp_path):
+    from app.domain.cmd_macros import (
+        expand_all,
+        expand_burn_subtitles,
+        expand_watermark_image,
+        watermark_image_path,
+    )
+
+    video = tmp_path / "clip.mp4"
+    video.write_bytes(b"")
+    sidecar = tmp_path / "clip.srt"
+    sidecar.write_text("1\n00:00:00,000 --> 00:00:01,000\nHi\n", encoding="utf-8")
+    cmd = expand_burn_subtitles(
+        "ffmpeg -i {input} {burn_subtitles} -c:v libx264 {output}", str(video)
+    )
+    assert f"subtitles='{sidecar.as_posix()}'" in cmd
+
+    other = tmp_path / "other.mp4"
+    other.write_bytes(b"")
+    plain = expand_burn_subtitles(
+        "ffmpeg -i {input} {burn_subtitles} {output}", str(other)
+    )
+    assert "subtitles=" not in plain
+
+    wm_path = watermark_image_path()
+    assert wm_path.exists()
+    wm_cmd = expand_watermark_image("ffmpeg -i {input} -i {watermark_image} {output}")
+    assert str(wm_path) in wm_cmd
+
+    expanded = expand_all(
+        "ffmpeg -i {input} {burn_subtitles} {output}",
+        input_path=str(video),
+        output_path=str(tmp_path / "out.mp4"),
+    )
+    assert "subtitles=" in expanded

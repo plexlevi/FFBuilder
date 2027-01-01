@@ -297,6 +297,8 @@ class EasyModeMixin:
 
         if save:
             settings_manager.save_settings({"ui_mode": mode})
+        if hasattr(self, "_update_menu_states"):
+            self._update_menu_states()
 
     # ------------------------------------------------------------------ hardware
 

@@ -1,0 +1,8 @@
+{
+  "name": "5.1 → Stereo ITU stem (48k/24 WAV)",
+  "desc": "Downmixes 5.1 surround to stereo 48 kHz/24-bit WAV using ITU-R BS.775 coefficients (FL/FR + 0.707 FC + 0.707 surround, LFE omitted).",
+  "cmd": "ffmpeg -y -i {input} -vn -map 0:a:0? -af \"pan=stereo|c0=FL+0.707*FC+0.707*BL|c1=FR+0.707*FC+0.707*BR\" -c:a pcm_s24le -ar 48000 {output}",
+  "output_suffix": "_51stereo",
+  "output_extension": "wav",
+  "order": 28
+}

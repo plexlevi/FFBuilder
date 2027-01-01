@@ -14,6 +14,8 @@ Támogatott tokenek:
     {compat_audio}            → minden hangsáv Apple/Chromecast-kompatibilissé tétele
                                aac_at (mac) / aac + AC3 surround, explicit -ac, disposition
     {compat_subs}             → feliratok mov_text-ként, per-sáv title + language metaadat
+    {burn_subtitles}          → oldalsó .srt/.ass/.ssa/.vtt felirat beégetése (subtitles filter)
+    {watermark_image}         → vízjel PNG útvonala (~/Documents/FFBuilder/watermark.png vagy beépített)
 """
 
 from __future__ import annotations
@@ -592,6 +594,74 @@ def expand_compat_subs(cmd: str, input_path: str, ffprobe_bin: str) -> str:
     return re.sub(r"\{compat_subs\}", _replace, cmd)
 
 
+
+def _find_sidecar_subtitle(input_path: str) -> Path | None:
+    if not input_path:
+        return None
+    src = Path(input_path)
+    stem_lower = src.stem.lower()
+    parent = src.parent
+    try:
+        for candidate in sorted(parent.iterdir()):
+            if not candidate.is_file():
+                continue
+            if candidate.stem.lower() == stem_lower and candidate.suffix.lower() in (
+                ".srt", ".ass", ".ssa", ".vtt", ".sub",
+            ):
+                return candidate
+    except OSError:
+        pass
+    for ext in (".srt", ".ass", ".ssa", ".vtt", ".sub"):
+        candidate = src.with_suffix(ext)
+        if candidate.exists():
+            return candidate
+    return None
+
+
+def _escape_filter_path(path: str) -> str:
+    return (
+        str(path)
+        .replace("\\", "/")
+        .replace(":", "\\:")
+        .replace("'", "\\'")
+    )
+
+
+def expand_burn_subtitles(cmd: str, input_path: str) -> str:
+    """Replace `{burn_subtitles}` with a subtitles filter for a sidecar file.
+
+    If no sidecar subtitle (.srt/.ass/.ssa/.vtt/.sub with the same stem) is
+    found, the token expands to an empty string so the video is processed
+    without burned-in subtitles.
+    """
+    if "{burn_subtitles}" not in cmd:
+        return cmd
+
+    def _replace(_match: re.Match) -> str:
+        subtitle = _find_sidecar_subtitle(input_path)
+        if subtitle is None:
+            return ""
+        escaped = _escape_filter_path(str(subtitle))
+        return f"-vf \"subtitles='{escaped}'\""
+
+    return re.sub(r"\{burn_subtitles\}", _replace, cmd)
+
+
+def watermark_image_path() -> Path:
+    """Return the user watermark override or the bundled default watermark."""
+    override = Path.home() / "Documents" / "FFBuilder" / "watermark.png"
+    if override.is_file():
+        return override
+    return Path(__file__).resolve().parents[2] / "assets" / "watermark.png"
+
+
+def expand_watermark_image(cmd: str) -> str:
+    """Replace `{watermark_image}` with the quoted watermark PNG path."""
+    if "{watermark_image}" not in cmd:
+        return cmd
+    quoted = quote_if_needed(str(watermark_image_path()))
+    return cmd.replace("{watermark_image}", quoted)
+
 def expand_all(
     cmd: str,
     *,
@@ -608,4 +678,6 @@ def expand_all(
     cmd = expand_recode_audio(cmd, input_path, ffprobe_bin)
     cmd = expand_compat_audio(cmd, input_path, ffprobe_bin)
     cmd = expand_compat_subs(cmd, input_path, ffprobe_bin)
+    cmd = expand_burn_subtitles(cmd, input_path)
+    cmd = expand_watermark_image(cmd)
     return ensure_overwrite_flag(cmd)

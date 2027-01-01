@@ -454,6 +454,27 @@ class TemplateCategoryMixin:
             return
         self._template_manager.export_xml(global_indices, path)
 
+    def _import_template(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(
+            self,
+            trs("Import presets"),
+            "",
+            "XML files (*.xml);;All files (*.*)",
+        )
+        if not path:
+            return
+        cat = self._current_category() or "Általános"
+        try:
+            names = self._template_manager.import_xml(path, category=cat)
+        except Exception as exc:
+            QMessageBox.warning(self, trs("Import error"), str(exc))
+            return
+        self._reload_templates(select_cat=cat)
+        self._set_status(
+            trs("Imported presets: {var}").replace("{var}", str(len(names)), 1),
+            3000,
+        )
+
     def _move_template_to_category(self, target_cat: str) -> None:
         selected_rows = sorted({idx.row() for idx in self.templates_list.selectedIndexes()})
         if len(selected_rows) != 1:

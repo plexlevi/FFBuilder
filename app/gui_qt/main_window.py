@@ -238,6 +238,8 @@ class MainWindow(
             self.files_list_widget.setCurrentRow(len(self.files) - 1)
         self._update_clear_files_button()
         self._refresh_file_list_items()
+        if hasattr(self, "_record_recent_files"):
+            self._record_recent_files(new_paths)
         # Loading (or dropping) files always brings the Conversion tab forward.
         conversion_idx = self.builder_tabs.indexOf(self.conversion_tab)
         if conversion_idx >= 0 and self.builder_tabs.currentIndex() != conversion_idx:

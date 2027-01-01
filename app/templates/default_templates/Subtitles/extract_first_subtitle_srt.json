@@ -1,0 +1,8 @@
+{
+  "name": "Extract first subtitle to SRT",
+  "desc": "Extracts the first embedded subtitle track as a separate .srt file.",
+  "cmd": "ffmpeg -y -i {input} -vn -map 0:s:0? -c:s srt {output}",
+  "output_suffix": "_sub",
+  "output_extension": "srt",
+  "order": 2
+}

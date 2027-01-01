@@ -579,5 +579,14 @@
   "GitHub releases": "GitHub kiadások",
   "About FFBuilder": "FFBuilder névjegye",
   "FFmpeg GUI for Windows and macOS with presets, command preview and conversion queue.": "FFmpeg grafikus felület Windowsra és macOS-re presetekkel, parancs-előnézettel és konverziós sorral.",
-  "Features": "Funkciók"
+  "Features": "Funkciók",
+  "Recent files": "Legutóbbi fájlok",
+  "No recent files": "Nincsenek legutóbbi fájlok",
+  "Clear recent files": "Legutóbbi fájlok törlése",
+  "File not found": "Fájl nem található",
+  "The recent file no longer exists:\n{var}": "A legutóbbi fájl már nem létezik:\n{var}",
+  "Import presets...": "Presetek importálása...",
+  "Import presets": "Presetek importálása",
+  "Import error": "Importálási hiba",
+  "Imported presets: {var}": "Importált presetek: {var}"
 }

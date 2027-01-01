@@ -235,6 +235,8 @@ class QueueFlowMixin:
         if self._queue_clear_done_button is not None:
             has_done = any(item.status in ("Done", "Skipped") for item in self._queue_items)
             self._queue_clear_done_button.setEnabled(has_done)
+        if hasattr(self, "_update_menu_states"):
+            self._update_menu_states()
 
     def _refresh_queue_view(self) -> None:
         if self._queue_tree_widget is None:

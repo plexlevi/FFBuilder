@@ -2,12 +2,24 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from PySide6.QtCore import QUrl
 from PySide6.QtGui import QAction, QDesktopServices, QKeySequence
 from PySide6.QtWidgets import QMessageBox
 
-from app.shared.i18n import trs
+from app.gui_qt.main_window_parts import is_process_running
+from app.shared import settings as settings_manager
+from app.shared.i18n import (
+    apply_language_to_app,
+    available_languages,
+    get_language,
+    set_language,
+    trs,
+)
 from app.shared.version import APP_VERSION, GITHUB_RELEASES_URL, GITHUB_REPO
+
+_LANGUAGE_LABELS = {"en": "English", "hu": "Magyar"}
 
 
 class MenuBarMixin:
@@ -39,8 +51,9 @@ class MenuBarMixin:
         return action
 
     def _build_menu_bar(self) -> None:
-        self._menu_action_map: dict[str, QAction] = {}
+        self._menu_action_map = {}
         bar = self.menuBar()
+        bar.clear()
 
         # ---- File
         file_menu = bar.addMenu(trs("File"))
@@ -51,6 +64,8 @@ class MenuBarMixin:
             QKeySequence.StandardKey.Open,
             name="open_files",
         )
+        self._recent_files_menu = file_menu.addMenu(trs("Recent files"))
+        self._populate_recent_files_menu()
         self._menu_action(
             file_menu,
             "Clear file list",
@@ -137,6 +152,17 @@ class MenuBarMixin:
             QKeySequence("Ctrl+6"),
             name="tab_log",
         )
+        view_menu.addSeparator()
+        language_menu = view_menu.addMenu(trs("Language"))
+        current_lang = get_language()
+        for code in available_languages():
+            act = QAction(_LANGUAGE_LABELS.get(code, code.upper()), self)
+            act.setCheckable(True)
+            act.setChecked(code == current_lang)
+            act.triggered.connect(
+                lambda _checked=False, selected=code: self._menu_set_language(selected)
+            )
+            language_menu.addAction(act)
 
         # ---- Presets
         presets_menu = bar.addMenu(trs("Presets"))
@@ -146,6 +172,13 @@ class MenuBarMixin:
             self._new_template,
             QKeySequence("Ctrl+N"),
             name="new_preset",
+        )
+        self._menu_action(
+            presets_menu,
+            "Import presets...",
+            self._import_template,
+            QKeySequence("Ctrl+Alt+I"),
+            name="import_preset",
         )
         self._menu_action(
             presets_menu,
@@ -255,6 +288,135 @@ class MenuBarMixin:
             role=QAction.MenuRole.AboutRole,
             name="about",
         )
+        self._update_menu_states()
+
+    def _rebuild_menu_bar(self) -> None:
+        self.menuBar().clear()
+        self._build_menu_bar()
+
+    # ------------------------------------------------------------------ recent files
+
+    def _populate_recent_files_menu(self) -> None:
+        menu = getattr(self, "_recent_files_menu", None)
+        if menu is None:
+            return
+        menu.clear()
+        settings = settings_manager.get_settings()
+        recent = settings.get("recent_files", []) or []
+        if not isinstance(recent, list):
+            recent = []
+        cleaned = [str(p) for p in recent if isinstance(p, str) and p.strip()][:10]
+        if not cleaned:
+            empty = menu.addAction(trs("No recent files"))
+            empty.setEnabled(False)
+            return
+        for path in cleaned:
+            action = menu.addAction(Path(path).name)
+            action.setToolTip(path)
+            action.setData(path)
+            action.triggered.connect(
+                lambda _checked=False, p=path: self._open_recent_file(p)
+            )
+        menu.addSeparator()
+        clear_action = menu.addAction(trs("Clear recent files"))
+        clear_action.triggered.connect(self._clear_recent_files)
+
+    def _record_recent_files(self, paths: list[str]) -> None:
+        if not paths:
+            return
+        settings = settings_manager.get_settings()
+        existing = settings.get("recent_files", []) or []
+        if not isinstance(existing, list):
+            existing = []
+        merged: list[str] = []
+        new_paths: list[str] = []
+        for raw in paths:
+            path = str(raw or "").strip()
+            if not path or not Path(path).exists():
+                continue
+            new_paths.append(path)
+        for path in new_paths + [str(p) for p in existing if isinstance(p, str)]:
+            if path and path not in merged:
+                merged.append(path)
+        merged = merged[:10]
+        settings_manager.save_settings({"recent_files": merged})
+        self._populate_recent_files_menu()
+
+    def _open_recent_file(self, path: str) -> None:
+        if not Path(path).exists():
+            QMessageBox.warning(
+                self,
+                trs("File not found"),
+                trs("The recent file no longer exists:\n{var}").replace(
+                    "{var}", path, 1
+                ),
+            )
+            self._remove_recent_file(path)
+            return
+        self._load_files([path])
+
+    def _remove_recent_file(self, path: str) -> None:
+        existing = settings_manager.get_settings().get("recent_files", []) or []
+        if not isinstance(existing, list):
+            existing = []
+        filtered = [str(p) for p in existing if isinstance(p, str) and p != path]
+        settings_manager.save_settings({"recent_files": filtered})
+        self._populate_recent_files_menu()
+
+    def _clear_recent_files(self) -> None:
+        settings_manager.save_settings({"recent_files": []})
+        self._populate_recent_files_menu()
+
+    # ------------------------------------------------------------------ language / state
+
+    def _menu_set_language(self, code: str) -> None:
+        if code == get_language():
+            return
+        set_language(code)
+        apply_language_to_app()
+        self._rebuild_menu_bar()
+
+    def _update_menu_states(self) -> None:
+        actions = getattr(self, "_menu_action_map", {})
+        if not actions:
+            return
+        has_files = bool(getattr(self, "files", []))
+        queue_items = getattr(self, "_queue_items", []) or []
+        active_item = getattr(self, "_queue_active_item", None)
+        active = active_item is not None
+        running = active or is_process_running(getattr(self, "_process", None))
+        waiting = any(item.status in ("Waiting", "Deferred") for item in queue_items)
+        has_done = any(item.status in ("Done", "Skipped") for item in queue_items)
+        command_preview = getattr(self, "command_preview", None)
+        has_command = bool(
+            command_preview is not None
+            and command_preview.toPlainText().strip()
+        )
+
+        for name in (
+            "clear_files",
+            "delete_file",
+            "add_to_queue",
+            "audio_analysis",
+            "audio_swap",
+        ):
+            action = actions.get(name)
+            if action is not None:
+                action.setEnabled(has_files)
+        if "copy_command" in actions:
+            actions["copy_command"].setEnabled(has_command)
+        if "run_convert" in actions:
+            actions["run_convert"].setEnabled(has_files or running)
+        if "start_queue" in actions:
+            actions["start_queue"].setEnabled(waiting and not active)
+        if "stop" in actions:
+            actions["stop"].setEnabled(running)
+        if "clear_queue" in actions:
+            actions["clear_queue"].setEnabled(bool(queue_items) and not active)
+        if "clear_done_queue" in actions:
+            actions["clear_done_queue"].setEnabled(has_done)
+
+    # ------------------------------------------------------------------ actions
 
     def _menu_show_tab(self, tab_widget) -> None:
         if getattr(self, "_ui_mode", "normal") == "easy":

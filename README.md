@@ -109,12 +109,15 @@ The queue converts multiple files one after another with the active preset or cu
 - Right-click a category folder to create, rename or delete a category; presets can be dragged between categories.
 - Built-in **Images** presets convert JPG (high/compact), PNG, GIF, BMP and TIFF files (JPG, PNG, WebP, BMP and TIFF are also available as output formats).
 - Built-in preset categories:
-  - **Basic Video** / **Basic Audio** — everyday conversions: web 1080p/720p, vertical/square social crops, remux copy, high quality 1080p, 4K HEVC 10-bit, GIF; MP3 192/320, M4A AAC, WAV 48k/24, Opus, FLAC.
-  - **Professional** — ProRes 422 HQ / LT proxy / 4444 alpha, DNxHR HQX / LB proxy, HEVC 10-bit master, H.264 4K high quality, XDCAM HD422 50 Mbps MXF.
-  - **Video sound** — loudness normalization to -14 / -16 / -18 LUFS (video copied), EBU R128 -23 LUFS WAV, dialogue mono WAV, mute/strip audio, AC3 5.1, Apple/Chromecast compatible audio.
-  - **DAW** — stereo/mono 48k 24-bit WAV, 32-bit float WAV, all audio streams to WAVs, video copy + PCM MOV, ProRes guide, channel-layout preserving WAV, FLAC 48k/24.
+  - **Basic Video** / **Basic Audio** — everyday conversions: web 1080p/720p, vertical/square social crops, vertical 9:16 blurred background, remux copy, high quality 1080p, 4K HEVC 10-bit, GIF; MP3 192/320, M4A AAC, WAV 48k/24, Opus, FLAC.
+  - **Professional** — ProRes 422 HQ / LT proxy / 4444 alpha, DNxHR HQX / LB proxy, HEVC 10-bit master, HDR10 HEVC 10-bit master, HDR / Dolby Vision → SDR 1080p tone map (requires zimg/zscale), H.264 4K high quality, XDCAM HD422 50 Mbps MXF.
+  - **Video sound** — loudness normalization to -14 / -16 / -18 LUFS (video copied), EBU R128 -23 LUFS WAV, ATSC A/85 -24 LKFS MP4/WAV, dialogue mono WAV, mute/strip audio, AC3 5.1, Apple/Chromecast compatible audio.
+  - **DAW** — stereo/mono 48k 24-bit WAV, 32-bit float WAV, all audio streams to WAVs, 5.1 → stereo ITU stem, video copy + PCM MOV, ProRes guide, channel-layout preserving WAV, FLAC 48k/24.
+  - **Subtitles** — burn sidecar .srt/.ass onto video (requires libass), embed internal subtitles as mov_text in MP4, extract first subtitle to SRT.
+  - **Watermark** — bottom-right / top-left overlay using `~/Documents/FFBuilder/watermark.png` if present, otherwise the bundled FFBuilder watermark.
+  - **Review Proxy** — lightweight H.264 720p/540p review copies and ProRes 422 Proxy 720p.
   - **Images** and **Fixes**.
-- Presets are stored in `~/Documents/FFBuilder/Templates/<Category>/*.json`. Newly added built-in presets are copied into existing installations automatically; deleted presets are not re-added.
+- Presets are stored in `~/Documents/FFBuilder/Templates/<Category>/*.json`. Newly added built-in presets are copied into existing installations automatically; deleted presets are not re-added. Use **Presets → Import presets...** to import an exported XML file.
 
 ### Log tab
 
@@ -180,7 +183,7 @@ Notes:
 
 ## Menu bar and shortcuts
 
-The application menu bar is shown in the system menu bar on macOS and at the top of the window on Windows.
+The application menu bar is shown in the system menu bar on macOS and at the top of the window on Windows. Actions are enabled/disabled according to the current state (loaded files, queue, running conversion). The **File** menu keeps a **Recent files** list, **Presets** can be imported/exported as XML, and **View → Language** switches between English and Magyar immediately.
 
 | Action | Shortcut |
 |---|---|
@@ -191,6 +194,7 @@ The application menu bar is shown in the system menu bar on macOS and at the top
 | Easy mode / Normal mode | `Ctrl+1` / `Ctrl+2` |
 | Conversion / Queue / Presets / Log tab | `Ctrl+3` / `Ctrl+4` / `Ctrl+5` / `Ctrl+6` |
 | New preset | `Ctrl+N` |
+| Import presets | `Ctrl+Alt+I` |
 | Export selected preset | `Ctrl+Shift+E` |
 | Run / Convert | `F5` |
 | Add selected files to queue | `Ctrl+Alt+Q` |

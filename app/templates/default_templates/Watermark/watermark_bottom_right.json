@@ -1,0 +1,8 @@
+{
+  "name": "Watermark bottom-right (H.264/AAC)",
+  "desc": "Overlays the FFBuilder watermark PNG (or ~/Documents/FFBuilder/watermark.png if present) in the bottom-right corner. H.264 CRF 20, AAC 192k, faststart.",
+  "cmd": "ffmpeg -y -i {input} -i {watermark_image} -filter_complex \"[1:v]scale=200:-1[wm];[0:v][wm]overlay=W-w-24:H-h-24[outv]\" -map \"[outv]\" -map 0:a? -c:v libx264 -preset medium -crf 20 -pix_fmt yuv420p -c:a aac -b:a 192k -ar 48000 -movflags +faststart {output}",
+  "output_suffix": "_wm",
+  "output_extension": "mp4",
+  "order": 0
+}

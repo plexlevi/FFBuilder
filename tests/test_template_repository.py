@@ -106,3 +106,31 @@ def test_new_default_file_in_existing_category_seeded_once(tmp_path, monkeypatch
     manager2 = tr.TemplateManager()
     names2 = [t["name"] for t in manager2.templates]
     assert "B new" not in names2
+
+
+def test_export_and_import_xml_roundtrip(tmp_path, monkeypatch):
+    _make_manager(tmp_path, monkeypatch)
+    manager = tr.TemplateManager()
+    manager.add(
+        "My preset", "desc", "ffmpeg -i {input} -c:v copy {output}",
+        "_copy", "mp4", category="Basic",
+    )
+    xml_path = tmp_path / "export.xml"
+    manager.export_xml([1], str(xml_path))
+    assert xml_path.exists()
+
+    imported = manager.import_xml(str(xml_path), category="Imported")
+    assert imported == ["My preset"]
+    assert "Imported" in manager.categories()
+    items = manager.templates_in_category("Imported")
+    assert len(items) == 1
+    assert items[0][1]["cmd"] == "ffmpeg -i {input} -c:v copy {output}"
+    assert items[0][1]["output_extension"] == "mp4"
+
+    bad = tmp_path / "bad.xml"
+    bad.write_text("<not-xml", encoding="utf-8")
+    try:
+        manager.import_xml(str(bad))
+        assert False, "expected ValueError"
+    except ValueError:
+        pass

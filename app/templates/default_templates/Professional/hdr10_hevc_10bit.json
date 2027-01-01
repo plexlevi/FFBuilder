@@ -1,0 +1,8 @@
+{
+  "name": "HDR10 HEVC 10-bit (HDR master)",
+  "desc": "HDR10 HEVC 10-bit master: BT.2020/PQ signalling, hvc1 tag, AAC 320k, faststart. Use on HDR sources; preserves HDR metadata.",
+  "cmd": "ffmpeg -y -i {input} -c:v libx265 -preset medium -crf 20 -pix_fmt yuv420p10le -color_primaries bt2020 -color_trc smpte2084 -colorspace bt2020nc -color_range tv -tag:v hvc1 -x265-params \"log-level=error:hdr-opt=1:repeat-headers=1:colorprim=bt2020:transfer=smpte2084:colormatrix=bt2020nc\" -c:a aac -b:a 320k -ar 48000 -movflags +faststart {output}",
+  "output_suffix": "_hdr10",
+  "output_extension": "mp4",
+  "order": 8
+}

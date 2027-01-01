@@ -306,6 +306,46 @@ class TemplateManager:
         ET.indent(tree, space="  ")
         tree.write(filepath, encoding="utf-8", xml_declaration=True)
 
+    def import_xml(self, filepath: str, category: str = _GENERAL_CAT) -> list[str]:
+        """Import templates from an FFBuilder XML export.
+
+        Returns the list of imported template names. Raises ValueError when the
+        file cannot be parsed or contains no valid templates.
+        """
+        try:
+            root = ET.parse(filepath).getroot()
+        except Exception as exc:
+            raise ValueError(str(exc)) from exc
+
+        nodes = root.findall(".//template")
+        if root.tag == "template":
+            nodes = [root]
+
+        def _text(node: ET.Element, tag: str) -> str:
+            child = node.find(tag)
+            return str(child.text or "").strip() if child is not None else ""
+
+        imported: list[str] = []
+        target_category = str(category or _GENERAL_CAT).strip() or _GENERAL_CAT
+        for node in nodes:
+            name = _text(node, "name")
+            cmd = _text(node, "cmd")
+            if not name or not cmd:
+                continue
+            self.add(
+                name,
+                _text(node, "desc"),
+                cmd,
+                _text(node, "output_suffix"),
+                _text(node, "output_extension"),
+                category=target_category,
+            )
+            imported.append(name)
+        if not imported:
+            raise ValueError("No valid templates found in the XML file.")
+        self._invalidate_categories_cache()
+        return imported
+
     def suggested_export_name(self, indices: list[int]) -> str:
         """Javasolt fájlnév az exporthoz (kiterjesztés nélkül)."""
         if len(indices) == 1:

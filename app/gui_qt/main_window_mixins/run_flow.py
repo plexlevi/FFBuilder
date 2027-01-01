@@ -300,6 +300,8 @@ class RunFlowMixin:
         self._command_output_snapshot = output_path
         if hasattr(self, "_refresh_file_list_items"):
             self._refresh_file_list_items()
+        if hasattr(self, "_update_menu_states"):
+            self._update_menu_states()
 
     def _prepare_run_command(self, command: str) -> str | None:
         """Normalize ``-y`` and resolve an existing output file before running."""
@@ -396,6 +398,8 @@ class RunFlowMixin:
         dlg = SettingsDialog(parent=self)
         dlg.check_updates_requested.connect(self.check_for_updates_manual)
         dlg.exec()
+        if hasattr(self, "_rebuild_menu_bar"):
+            self._rebuild_menu_bar()
         self._apply_saved_layout()
         if dlg.reset_layout_requested:
             defaults = settings_manager.default_layout_settings()
