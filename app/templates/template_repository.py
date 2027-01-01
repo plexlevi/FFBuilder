@@ -139,6 +139,18 @@ class TemplateManager:
     def _invalidate_categories_cache(self) -> None:
         self._categories_cache = None
 
+    def _sort_alphabetically(self) -> None:
+        """Sort templates by category, then by display name (case-insensitive)."""
+        pairs = sorted(
+            zip(self._files, self._templates),
+            key=lambda pair: (
+                str(pair[1].get("_category", "")).casefold(),
+                str(pair[1].get("name", "")).casefold(),
+            ),
+        )
+        self._files = [pair[0] for pair in pairs]
+        self._templates = [pair[1] for pair in pairs]
+
     def categories(self) -> list[str]:
         """Kategórianevek ábécé sorrendben (csak amelyekben van sablon, + üres mappák)."""
         if self._categories_cache is not None:
@@ -262,7 +274,8 @@ class TemplateManager:
         self._files.append(path)
         self._templates.append(data)
         self._invalidate_categories_cache()
-        return len(self._templates) - 1
+        self._sort_alphabetically()
+        return self._files.index(path)
 
     def update(
         self,
@@ -272,10 +285,11 @@ class TemplateManager:
         cmd: str,
         output_suffix: str = "",
         output_extension: str = "",
-    ) -> None:
-        """Sablon módosítása."""
+    ) -> int:
+        """Sablon módosítása; visszaadja a sablon új globális indexét."""
         current_order = int(self._templates[idx].get("order", idx))
         cat = self._templates[idx].get("_category", _GENERAL_CAT)
+        file_path = self._files[idx]
         data = {
             "name": name,
             "desc": desc,
@@ -284,11 +298,13 @@ class TemplateManager:
             "output_extension": output_extension,
             "order": current_order,
         }
-        self._files[idx].write_text(
+        file_path.write_text(
             json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8"
         )
         data["_category"] = cat
         self._templates[idx] = data
+        self._sort_alphabetically()
+        return self._files.index(file_path)
 
     def delete(self, indices: list[int]) -> None:
         """Sablonok törlése (fájl törlés + lista frissítés)."""
@@ -438,8 +454,14 @@ class TemplateManager:
             except Exception:
                 pass
 
-        # Rendezés: kategória ábécé sorrendben, azon belül order szerint
-        entries.sort(key=lambda e: (e[2], e[3], e[4]))
+        # Rendezés: kategória ábécé sorrendben, azon belül név szerint (ABC)
+        entries.sort(
+            key=lambda e: (
+                str(e[2]).casefold(),
+                str(e[1].get("name", "")).casefold(),
+                e[4],
+            )
+        )
 
         self._files = []
         self._templates = []

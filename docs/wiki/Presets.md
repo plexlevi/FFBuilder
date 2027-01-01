@@ -6,13 +6,13 @@ A **preset** (also called a template) is a named FFmpeg command with placeholder
 
 ## Presets tab
 
-- **Categories** list on the left; selecting a category lists its presets on the right.
+- **Categories** list on the left; selecting a category lists its presets on the right. Presets are listed **alphabetically** within each category (case-insensitive), categories are alphabetical too.
 - Selecting a preset shows its **description** and **FFmpeg command** preview below.
 - Double-click a preset to apply it.
 - **New template** creates a new preset in the current category.
 - Right-click a preset: **Edit**, **Duplicate**, **Move to folder...**, **Export**, **Delete**.
 - Right-click a category: **New folder**, **Rename**, **Delete** (only empty folders can be deleted).
-- Drag & drop presets between categories; drag & drop to reorder within a category.
+- Drag & drop presets between categories. New/edited presets are re-sorted alphabetically within their category.
 - Presets are stored as JSON:
   ```text
   ~/Documents/FFBuilder/Templates/<Category>/<file>.json

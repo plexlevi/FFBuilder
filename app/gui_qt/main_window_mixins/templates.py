@@ -373,15 +373,20 @@ class TemplateCategoryMixin:
         if not dlg.exec():
             return
         data = dlg.values()
-        self._template_manager.update(
+        new_idx = self._template_manager.update(
             global_idx, data["name"], data["desc"], data["cmd"],
             data.get("output_suffix", ""), data.get("output_extension", ""),
         )
-        if was_active and global_idx < len(self._template_manager.templates):
-            self._active_preset = self._template_manager.templates[global_idx]
+        if was_active and new_idx < len(self._template_manager.templates):
+            self._active_preset = self._template_manager.templates[new_idx]
             if getattr(self, "_easy_custom_template", None) is current:
                 self._easy_custom_template = self._active_preset
-        self._reload_templates(select_cat=cat, select_tmpl_row=local_row)
+        cat_templates = self._template_manager.templates_in_category(cat)
+        new_local_row = next(
+            (r for r, (gi, _) in enumerate(cat_templates) if gi == new_idx),
+            local_row,
+        )
+        self._reload_templates(select_cat=cat, select_tmpl_row=new_local_row)
         if was_active and not self._command_manual:
             if getattr(self, "_easy_custom_template", None) is not None:
                 self._refresh_easy_custom_template()

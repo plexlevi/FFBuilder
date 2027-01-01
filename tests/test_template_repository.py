@@ -168,3 +168,24 @@ def test_unmodified_default_is_updated_but_user_edit_is_kept(tmp_path, monkeypat
     (default_dir / "Basic" / "a.json").write_text(json.dumps(later_data), encoding="utf-8")
     manager2 = tr.TemplateManager()
     assert manager2.templates[0]["name"] == "My edited"
+
+
+def test_templates_sorted_alphabetically_within_category(tmp_path, monkeypatch):
+    user_dir = tmp_path / "Templates"
+    default_dir = tmp_path / "default_templates"
+    (user_dir / "Basic").mkdir(parents=True)
+    (default_dir / "Basic").mkdir(parents=True)
+    for i, name in enumerate(["Zeta", "alpha", "Beta"]):
+        data = {"name": name, "desc": "", "cmd": "ffmpeg", "order": i}
+        (user_dir / "Basic" / f"{i}.json").write_text(json.dumps(data), encoding="utf-8")
+        (default_dir / "Basic" / f"{i}.json").write_text(json.dumps(data), encoding="utf-8")
+    monkeypatch.setattr(tr, "_USER_DIR", user_dir)
+    monkeypatch.setattr(tr, "_DEFAULT_DIR", default_dir)
+
+    manager = tr.TemplateManager()
+    assert [t["name"] for t in manager.templates] == ["alpha", "Beta", "Zeta"]
+
+    new_idx = manager.add("Charlie", "desc", "ffmpeg", category="Basic")
+    names = [t["name"] for t in manager.templates]
+    assert names == ["alpha", "Beta", "Charlie", "Zeta"]
+    assert manager.templates[new_idx]["name"] == "Charlie"
