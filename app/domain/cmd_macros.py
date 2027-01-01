@@ -761,7 +761,7 @@ def expand_burn_timecode(cmd: str, input_path: str, ffprobe_bin: str) -> str:
         drawtext = (
             f"drawtext={font_part}:timecode='{tc_escaped}':r={fps}"
             ":fontsize=48:fontcolor=white"
-            ":box=1:boxcolor=black@0.45:boxborderw=10:fix_bounds=1"
+            ":box=1:boxcolor=black@0.3:boxborderw=10:fix_bounds=1"
             f":x={x_expr}:y={y_expr}"
         )
         return f"-vf \"{drawtext}\""

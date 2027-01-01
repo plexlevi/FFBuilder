@@ -147,6 +147,7 @@ def test_burn_timecode_macro_uses_probed_fps_and_source_timecode(tmp_path, monke
     assert "Tuffy-Regular.ttf" in cmd
     assert "x=24:y=24" in cmd
     assert "fontsize=48" in cmd
+    assert "boxcolor=black@0.3" in cmd
     assert ":borderw=" not in cmd and "bordercolor" not in cmd
     assert "zscale" not in cmd
 
