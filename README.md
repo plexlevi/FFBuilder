@@ -40,7 +40,7 @@ It has two modes: a simple converter (**Easy**) and a full editor with presets, 
 
 > Windows 11 on ARM is supported: the x64 build runs with Windows x64 emulation and the installer accepts both x64 and ARM64 Windows 11.
 
-> **FFmpeg build:** FFBuilder prefers a full static FFmpeg build so optional features such as `libass` (burning in subtitles), `zimg`/`zscale` (HDR → SDR tone mapping) and `drawtext`/libfreetype (burning in timecode) work out of the box. The fallback downloader uses the evermeet.cx static build on macOS and the BtbN full GPL build on Windows. If a system FFmpeg is missing these filters, open **Tools → FFmpeg build information...** to check it, or **Tools → Install full FFmpeg build...** to download a full build into FFBuilder's own binaries folder (`~/Documents/FFBuilder/binaries/`), which takes priority over the system installation.
+> **FFmpeg build:** FFBuilder prefers a full static FFmpeg build so optional features such as `libass` (burning in subtitles), `zimg`/`zscale` (HDR → SDR tone mapping) and `drawtext`/libfreetype (burning in timecode) work out of the box. The fallback downloader uses the native arm64/amd64 full build from Martin Riedl's FFmpeg Build Server on macOS (so it never runs through Rosetta) and the BtbN full GPL build on Windows. If a system FFmpeg is missing these filters, open **Tools → FFmpeg build information...** to check it, or **Tools → Install full FFmpeg build...** to download a full build into FFBuilder's own binaries folder (`~/Documents/FFBuilder/binaries/`), which takes priority over the system installation.
 
 ### macOS
 

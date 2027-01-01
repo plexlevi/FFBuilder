@@ -597,5 +597,8 @@
   "Version": "Verzió",
   "FFmpeg version": "FFmpeg verzió",
   "This FFmpeg build is missing: {var}. Some HDR / subtitle presets will not work. Use Tools → Install full FFmpeg build.": "Ebből az FFmpeg buildből hiányzik: {var}. Egyes HDR / feliratos presetek nem fognak működni. Használd az Eszközök → Teljes FFmpeg build telepítése menüpontot.",
-  "Full build: all optional filters are available.": "Teljes build: minden opcionális szűrő elérhető."
+  "Full build: all optional filters are available.": "Teljes build: minden opcionális szűrő elérhető.",
+  "unknown": "ismeretlen",
+  "Architecture": "Architektúra",
+  "This FFmpeg binary is Intel-only and runs through Rosetta. Install the full native FFmpeg build for macOS 28 compatibility.": "Ez az FFmpeg bináris csak Intelre készült, és Rosetta fordítással fut. Telepítsd a teljes natív FFmpeg buildet a macOS 28 kompatibilitáshoz."
 }

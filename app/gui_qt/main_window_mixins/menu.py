@@ -465,12 +465,22 @@ class MenuBarMixin:
         def _mark(ok: bool) -> str:
             return "✓" if ok else "✗"
 
+        arch_text = ", ".join(caps.get("architectures") or []) or trs("unknown")
         lines = [
             f"<b>ffmpeg:</b> {ffmpeg}",
             f"<b>{trs('Version')}:</b> {caps.get('version', '')}",
+            f"<b>{trs('Architecture')}:</b> {arch_text}",
             f"<b>zscale (HDR → SDR):</b> {_mark(bool(caps.get('zscale')))}",
             f"<b>subtitles / libass (burn-in):</b> {_mark(bool(caps.get('subtitles')))}",
+            f"<b>drawtext (timecode):</b> {_mark(bool(caps.get('drawtext')))}",
         ]
+        if caps.get("rosetta"):
+            lines.append(
+                "<br>"
+                + trs(
+                    "This FFmpeg binary is Intel-only and runs through Rosetta. Install the full native FFmpeg build for macOS 28 compatibility."
+                )
+            )
         missing = caps.get("missing", [])
         if missing:
             lines.append(

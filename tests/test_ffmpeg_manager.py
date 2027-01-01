@@ -34,6 +34,7 @@ Filters:
     assert caps["zscale"] is False
     assert caps["subtitles"] is False
     assert caps["full"] is False
+    assert caps["drawtext"] is False
     assert caps["missing"] == ["zscale", "subtitles", "drawtext"]
     assert "boxblur" in caps["filters"]
     assert "ffmpeg version 9.1 test" in caps["version"]
@@ -45,12 +46,14 @@ Filters:
     )
     bin2 = _write_fake_bin(tmp_path, "ffmpeg_full")
     caps2 = fm.ffmpeg_capabilities(bin2)
-    assert caps2["zscale"] and caps2["subtitles"] and caps2["full"]
+    assert caps2["zscale"] and caps2["subtitles"] and caps2["drawtext"] and caps2["full"]
     assert caps2["missing"] == []
 
 
 def test_download_urls_point_to_full_builds():
-    assert "evermeet.cx" in fm._DOWNLOAD_URLS["Darwin"]["ffmpeg"]
+    assert "martin-riedl.de" in fm._DOWNLOAD_URLS["Darwin"]["ffmpeg"]
+    assert "/macos/" in fm._DOWNLOAD_URLS["Darwin"]["ffmpeg"]
+    assert fm._MACOS_BUILD_ARCH in ("arm64", "amd64")
     win_url = fm._DOWNLOAD_URLS["Windows"]["ffmpeg"].lower()
     assert "btbn" in win_url or "full" in win_url
     assert "essentials" not in win_url

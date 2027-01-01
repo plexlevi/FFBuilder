@@ -48,13 +48,20 @@ BIN_DIR = APP_DIR / "binaries" / _PLATFORM_FOLDER
 
 _EXE = ".exe" if _PLATFORM == "Windows" else ""
 
+# A macOS build architecture: arm64 natív build Apple Siliconhez, amd64 Intelhez.
+_MACOS_BUILD_ARCH = (
+    "arm64" if platform.machine().lower() in ("arm64", "aarch64") else "amd64"
+)
+
 # Letöltési URL-ek (fallback) — teljes statikus buildek, hogy a libass
-# (feliratégetés) és a zimg/zscale (HDR -> SDR) is elérhető legyen.
+# (feliratégetés), a zimg/zscale (HDR -> SDR) és a drawtext (timecode)
+# is elérhető legyen. macOS-en natív arm64/amd64 buildet használunk, hogy
+# ne induljon Rosetta fordítás alatt (macOS 28-ban ez már nem támogatott).
 _DOWNLOAD_URLS = {
     "Darwin": {
-        # evermeet.cx static build: libass + zimg included
-        "ffmpeg":  "https://evermeet.cx/ffmpeg/ffmpeg-9.1.zip",
-        "ffprobe": "https://evermeet.cx/ffmpeg/ffprobe-9.1.zip",
+        # Martin Riedl's FFmpeg Build Server: natív arm64/amd64, libass + zimg + freetype
+        "ffmpeg":  f"https://ffmpeg.martin-riedl.de/redirect/latest/macos/{_MACOS_BUILD_ARCH}/release/ffmpeg.zip",
+        "ffprobe": f"https://ffmpeg.martin-riedl.de/redirect/latest/macos/{_MACOS_BUILD_ARCH}/release/ffprobe.zip",
     },
     "Linux": {
         # Statikus build – amd64
@@ -70,6 +77,48 @@ _DOWNLOAD_URLS = {
 
 _BINARY_CACHE: tuple[str | None, str | None] | None = None
 _CAPABILITY_CACHE: dict[tuple[str, float], dict] = {}
+_ARCH_CACHE: dict[tuple[str, float], set[str]] = {}
+
+
+def _binary_architectures(path: str) -> set[str]:
+    """Return Mach-O architecture names (e.g. {'arm64'}) for a macOS binary."""
+    if _PLATFORM != "Darwin" or not path or not os.path.isfile(path):
+        return set()
+    try:
+        key = (str(path), os.path.getmtime(path))
+    except OSError:
+        key = (str(path), 0.0)
+    cached = _ARCH_CACHE.get(key)
+    if cached is not None:
+        return cached
+    archs: set[str] = set()
+    lipo = shutil.which("lipo") or "/usr/bin/lipo"
+    try:
+        out = subprocess.check_output(
+            [lipo, "-archs", str(path)], text=True, stderr=subprocess.DEVNULL, timeout=5
+        )
+        archs = {token.strip() for token in out.split() if token.strip()}
+    except Exception:
+        archs = set()
+    _ARCH_CACHE[key] = archs
+    return archs
+
+
+def _binary_runnable_on_host(path: str) -> bool:
+    """Reject Intel-only binaries on Apple Silicon (and vice versa) on macOS."""
+    if _PLATFORM != "Darwin":
+        return True
+    if not path or not os.path.isfile(path):
+        return False
+    archs = _binary_architectures(path)
+    if not archs:
+        return True  # Could not determine (e.g. unexpected lipo output) – keep it.
+    host = platform.machine().lower()
+    if host in ("arm64", "aarch64"):
+        return "arm64" in archs or "arm64e" in archs
+    if host in ("x86_64", "amd64"):
+        return "x86_64" in archs or "x86_64h" in archs
+    return True
 
 
 # ---------------------------------------------------------------------------
@@ -99,9 +148,10 @@ def find_binaries(refresh: bool = False) -> tuple[str | None, str | None]:
 
 
 def _find_binary(name: str) -> str | None:
-    # 1. Saját BIN_DIR
+    # 1. Saját BIN_DIR (only a binary native to this machine; an old Intel
+    #    x86_64 build must not be used on Apple Silicon -> Rosetta warning).
     candidate = BIN_DIR / (name + _EXE)
-    if candidate.is_file():
+    if candidate.is_file() and _binary_runnable_on_host(str(candidate)):
         return str(candidate)
 
     # 2. System PATH (on Windows also re-read PATH from the registry, since
@@ -111,15 +161,15 @@ def _find_binary(name: str) -> str | None:
         if refreshed_path:
             os.environ["PATH"] = refreshed_path
             found = shutil.which(name, path=refreshed_path)
-            if found:
+            if found and _binary_runnable_on_host(found):
                 return found
     found = shutil.which(name)
-    if found:
+    if found and _binary_runnable_on_host(found):
         return found
 
     # 3. Ismert telepítési helyek (Homebrew, WinGet, Chocolatey, Scoop, ...)
     for known in _known_binary_locations(name):
-        if os.path.isfile(known):
+        if os.path.isfile(known) and _binary_runnable_on_host(known):
             return known
 
     # 4. Végső fallback: brew --prefix/bin/<name>
@@ -129,7 +179,7 @@ def _find_binary(name: str) -> str | None:
             try:
                 prefix = subprocess.check_output([brew, "--prefix"], text=True).strip()
                 brew_bin = os.path.join(prefix, "bin", name)
-                if os.path.isfile(brew_bin):
+                if os.path.isfile(brew_bin) and _binary_runnable_on_host(brew_bin):
                     return brew_bin
             except Exception:
                 pass
@@ -227,9 +277,12 @@ def ffmpeg_capabilities(ffmpeg_bin: str | None) -> dict:
         return {
             "path": ffmpeg_bin or "",
             "version": "",
+            "architectures": [],
+            "rosetta": False,
             "filters": set(),
             "zscale": False,
             "subtitles": False,
+            "drawtext": False,
             "full": False,
             "missing": list(REQUIRED_FULL_FILTERS),
         }
@@ -283,12 +336,20 @@ def ffmpeg_capabilities(ffmpeg_bin: str | None) -> dict:
         pass
 
     missing = [name for name in REQUIRED_FULL_FILTERS if name not in filters]
+    host_arm = platform.machine().lower() in ("arm64", "aarch64")
+    archs = sorted(_binary_architectures(str(ffmpeg_bin)))
+    rosetta = bool(
+        _PLATFORM == "Darwin" and host_arm and archs and "arm64" not in archs
+    )
     info = {
         "path": str(ffmpeg_bin),
         "version": version,
+        "architectures": archs,
+        "rosetta": rosetta,
         "filters": filters,
         "zscale": "zscale" in filters,
         "subtitles": "subtitles" in filters,
+        "drawtext": "drawtext" in filters,
         "full": not missing,
         "missing": missing,
     }
