@@ -559,32 +559,9 @@ class MenuBarMixin:
             )
             return
 
-        if getattr(self, "_ui_mode", "normal") == "easy":
-            self._apply_ui_mode("normal", save=True)
-            idx = self.builder_tabs.indexOf(self.conversion_tab)
-            if idx >= 0:
-                self.builder_tabs.setCurrentIndex(idx)
-
-        command = self.command_preview.toPlainText().strip()
-        if not command:
-            QMessageBox.information(
-                self, trs("Insert crop"), trs("No command to edit.")
-            )
-            return
-
-        from app.domain import cmd_macros
-        from app.domain.command_edit import insert_crop_filter
-
-        encoder = cmd_macros.expand_codec("{codec}", self._ffmpeg_bin or "")
-        try:
-            new_command = insert_crop_filter(command, crop_filter, encoder=encoder)
-        except Exception as exc:
-            QMessageBox.warning(self, trs("Insert crop"), str(exc))
-            return
-
-        self._set_command_text(new_command)
-        self._on_command_text_edited()
-        self._set_status(trs("Crop inserted into command"), 2500)
+        self._apply_crop_filter_to_command(
+            crop_filter, dialog_title=trs("Insert crop")
+        )
 
     def _show_ffmpeg_build_info(self) -> None:
         from app.services.ffmpeg.manager import ffmpeg_capabilities, find_binaries

@@ -71,6 +71,16 @@ You can open the Visual editor:
 - from the Conversion tab button, or
 - inside the preset editor (to generate a command and save it as a preset).
 
+### Interactive crop editor
+
+The **Crop** button right next to **Visual editor...** opens an interactive crop view of the selected video/image:
+
+- Drag the crop rectangle to move it, drag its corner/edge handles to resize, or click and drag outside it to draw a new rectangle.
+- **Aspect ratio** lets you lock `16:9`, `9:16`, `4:3`, `3:4`, `1:1`, **Original** or leave it **Free**.
+- `X`, `Y`, **Width** and **Height** spin boxes show/accept exact source-pixel values (width/height stay even for safe yuv420p encoding).
+- The **Output preview** panel shows live how the cropped video will look, together with the resulting `crop=w:h:x:y` filter string.
+- **Add** inserts or replaces the crop in the command preview (prepends to an existing `-vf` chain, inserts before the output when there is no video filter, and replaces `-c:v copy` with the active `{codec}` so the crop can be rendered). **Cancel** closes without changing the command.
+
 ### Output and run
 
 - **Output** — output path with **Browse** and the container format selector (`mp4`, `mkv`, `mov`, `mp3`, `wav`, `jpg`, `png`, …). The format description appears next to it.

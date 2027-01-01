@@ -199,6 +199,92 @@ class RunFlowMixin:
         self.visual_editor_button.setText(trs("◀ Close"))
         dlg.show()
 
+    def _open_crop_editor(self) -> None:
+        path = str(self.current_file_info.get("path", "") or "")
+        if not path:
+            QMessageBox.information(
+                self, trs("Crop"), trs("Select a video file first.")
+            )
+            return
+        ffmpeg_bin = self._ffmpeg_bin or ""
+        if not ffmpeg_bin:
+            from app.services.ffmpeg.manager import find_binaries
+
+            ffmpeg_bin = find_binaries()[0] or ""
+        if not ffmpeg_bin:
+            QMessageBox.warning(
+                self, trs("Crop"), trs("FFmpeg is not installed.")
+            )
+            return
+        try:
+            duration = float(
+                self.current_file_info.get("__duration_seconds", 0.0) or 0.0
+            )
+        except (TypeError, ValueError):
+            duration = 0.0
+
+        from app.gui_qt.dialogs.crop_dialog import CropDialog
+
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            dlg = CropDialog(
+                path,
+                ffmpeg_bin=ffmpeg_bin,
+                duration_seconds=duration,
+                parent=self,
+            )
+        finally:
+            QApplication.restoreOverrideCursor()
+
+        if not dlg.has_frame:
+            QMessageBox.warning(
+                self,
+                trs("Crop"),
+                dlg.error_text or trs("Could not load the preview frame."),
+            )
+            return
+        if dlg.exec() == QDialog.DialogCode.Accepted:
+            crop_filter = dlg.crop_filter()
+            if crop_filter:
+                self._apply_crop_filter_to_command(
+                    crop_filter, dialog_title=trs("Crop")
+                )
+
+    def _apply_crop_filter_to_command(
+        self, crop_filter: str, *, dialog_title: str | None = None
+    ) -> None:
+        """Insert/replace a crop=w:h:x:y filter in the current command preview."""
+        crop = str(crop_filter or "").strip()
+        title = dialog_title or trs("Insert crop")
+        if not crop:
+            QMessageBox.warning(self, title, trs("No crop filter available."))
+            return
+
+        if getattr(self, "_ui_mode", "normal") == "easy":
+            self._apply_ui_mode("normal", save=True)
+            idx = self.builder_tabs.indexOf(self.conversion_tab)
+            if idx >= 0:
+                self.builder_tabs.setCurrentIndex(idx)
+
+        command = self.command_preview.toPlainText().strip()
+        if not command:
+            QMessageBox.information(self, title, trs("No command to edit."))
+            return
+
+        from app.domain import cmd_macros
+        from app.domain.command_edit import insert_crop_filter
+
+        encoder = cmd_macros.expand_codec("{codec}", self._ffmpeg_bin or "")
+        try:
+            new_command = insert_crop_filter(command, crop, encoder=encoder)
+        except Exception as exc:
+            QMessageBox.warning(self, title, str(exc))
+            return
+
+        self._set_command_text(new_command)
+        self._on_command_text_edited()
+        self._set_status(trs("Crop inserted into command"), 2500)
+
     def _on_ve_dialog_closed(self) -> None:
         self._ve_dialog = None
         self.visual_editor_button.setText(trs("Visual editor..."))

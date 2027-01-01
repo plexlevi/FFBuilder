@@ -342,6 +342,19 @@ class UiWiringMixin:
         # next to the Default state button.
         self._ui.horizontalLayout_4.removeWidget(self.visual_editor_button)
         self.preview_header_layout.insertWidget(2, self.visual_editor_button)
+        self.crop_button = QPushButton(trs("Crop"), self._ui.bottomPreviewWidget)
+        self.crop_button.setObjectName("cropButton")
+        self.crop_button.setProperty("_i18n_text", "Crop")
+        self.crop_button.setProperty(
+            "_i18n_toolTip",
+            "Open the interactive crop editor for the selected video.",
+        )
+        self.crop_button.setToolTip(
+            trs("Open the interactive crop editor for the selected video.")
+        )
+        self.crop_button.setAutoDefault(False)
+        self.crop_button.clicked.connect(self._open_crop_editor)
+        self.preview_header_layout.insertWidget(3, self.crop_button)
         self.copy_command_button.hide()
         self.clear_command_button.hide()
         self._ui.verticalLayout_8.removeItem(self._ui.horizontalLayout_4)
