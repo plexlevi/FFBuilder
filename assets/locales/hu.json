@@ -666,5 +666,10 @@
   "No segments to export.": "Nincs exportálható szegmens.",
   "The output file cannot be the same as the input file.": "A kimeneti fájl nem lehet azonos a bemeneti fájllal.",
   "Could not read video duration.": "Nem sikerült beolvasni a videó hosszát.",
-  "Video cut added to queue: {var}": "Vágás hozzáadva a sorhoz: {var}"
+  "Video cut added to queue: {var}": "Vágás hozzáadva a sorhoz: {var}",
+  "Apply": "Alkalmaz",
+  "Insert the generated FFmpeg cut command into the command preview.": "A létrehozott FFmpeg vágási parancs beillesztése a parancs előnézetébe.",
+  "Fast copy is default: keyframe-accurate, no re-encode. Enable precise cut for frame-accurate re-encoding.": "Alapértelmezett a gyors másolás: keyframe-pontos, újrakódolás nélkül. Pipáld be a pontos vágást a frame-pontos újrakódoláshoz.",
+  "Click or drag on the timeline to move the playhead. Click a segment to select it, drag its edges to trim, and use the toolbar to split or reorder.": "Kattints vagy húzz a timeline-on a lejátszásfej mozgatásához. Kattints egy szegmensre a kijelöléséhez, húzd a széleit a trimmeléshez, a toolbarral pedig vághatsz vagy átrendezhetsz.",
+  "Video cut command created": "Vágási parancs létrehozva"
 }

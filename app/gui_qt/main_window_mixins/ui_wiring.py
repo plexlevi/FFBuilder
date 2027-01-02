@@ -367,7 +367,7 @@ class UiWiringMixin:
         )
         self.cut_button.setAutoDefault(False)
         self.cut_button.clicked.connect(self._open_video_cut_editor)
-        self.preview_header_layout.insertWidget(4, self.cut_button)
+        self.preview_header_layout.insertWidget(3, self.cut_button)
         self.copy_command_button.hide()
         self.clear_command_button.hide()
         self._ui.verticalLayout_8.removeItem(self._ui.horizontalLayout_4)

@@ -84,14 +84,12 @@ The **Crop** button right next to **Visual editor...** opens an interactive crop
 
 ### Simple video cutter
 
-The **Video cut** button right next to **Crop** opens a lightweight cutter for the selected video:
+The **Video cut** (**Vágás**) button sits to the left of **Crop** (right of **Visual editor...**) and opens a lightweight cutter for the selected video:
 
-- **Timeline** with thumbnail strip and playhead — click/drag to seek; the preview frame updates in the background.
-- **Split at playhead** cuts the segment under the playhead; **Segments** list lets you select, **Move up / Move down** (reorder the output sequence) or **Delete segment**.
-- Drag the selected segment's edges on the timeline, or type exact **Trim start / Trim end** seconds, to trim each segment individually.
-- **Fast copy (default):** uses the FFmpeg concat demuxer with `-c copy` (no re-encode, keyframe-accurate, fastest).
-- **Precise cut:** uses `trim`/`atrim` + `concat` filters and re-encodes with libx264/AAC (frame-accurate).
-- **Output file** and **Export** add the concatenated result to the queue and start it.
+- **Timeline** with progressive thumbnails and playhead — click/drag to seek; the preview frame updates in the background. Only a few lightweight thumbnails are generated initially (fast input seeking); more are cached from preview frames while scrubbing, so long videos open quickly.
+- **Split at playhead** cuts the segment under the playhead; click a segment on the timeline to select it, drag its edges to trim it individually, and use the compact toolbar **↑ / ↓** buttons to reorder the output sequence or **Delete segment** to remove it.
+- **Precise cut** checkbox (unchecked by default): off = **fast copy** with the FFmpeg concat demuxer and `-c copy` (no re-encode, keyframe-accurate, quickest); on = frame-accurate `trim`/`atrim` + `concat` filters with libx264/AAC re-encoding.
+- **Apply** generates the FFmpeg command and inserts it into the normal command preview (manual mode), just like any other conversion — edit the output path/format, then **Run** or add it to the queue normally.
 
 ### Output and run
 

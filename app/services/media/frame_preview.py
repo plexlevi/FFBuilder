@@ -133,3 +133,53 @@ def extract_thumbnail_strip(
     if result.returncode == 0 and result.stdout:
         return bytes(result.stdout)
     return b""
+
+
+def extract_thumbnail_at(
+    input_path: str,
+    ffmpeg_bin: str = "",
+    *,
+    timestamp: float = 0.0,
+    height: int = 72,
+    timeout: int = 10,
+) -> bytes:
+    """Extract a small thumbnail at *timestamp* using fast input seeking."""
+    path = str(input_path or "").strip()
+    if not path:
+        return b""
+    ffmpeg = str(ffmpeg_bin or "").strip() or "ffmpeg"
+    seek = max(0.0, float(timestamp or 0.0))
+    cmd = [ffmpeg, "-nostdin", "-hide_banner", "-loglevel", "error"]
+    if seek > 0:
+        cmd += ["-ss", f"{seek:.3f}"]
+    cmd += [
+        "-i",
+        path,
+        "-map",
+        "0:v:0",
+        "-an",
+        "-sn",
+        "-dn",
+        "-frames:v",
+        "1",
+        "-vf",
+        f"scale=-2:{max(24, int(height))}",
+        "-f",
+        "image2pipe",
+        "-vcodec",
+        "png",
+        "-",
+    ]
+    try:
+        result = subprocess.run(
+            cmd,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            check=False,
+            timeout=timeout,
+        )
+    except Exception:
+        return b""
+    if result.returncode == 0 and result.stdout:
+        return bytes(result.stdout)
+    return b""

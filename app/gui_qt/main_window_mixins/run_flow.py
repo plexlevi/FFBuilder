@@ -245,13 +245,6 @@ class RunFlowMixin:
             return
         audio_raw = str(self.current_file_info.get("audio", "") or "").strip()
         has_audio = bool(audio_raw) and "no audio" not in audio_raw.lower()
-        ext = Path(path).suffix.lstrip(".").lower() or normalized_output_format(
-            self.output_format_combo.currentText(), "mp4"
-        )
-        try:
-            default_output = compute_output_path_with_suffix(path, ext, "_cut")
-        except Exception:
-            default_output = str(Path(path).with_name(f"{Path(path).stem}_cut.{ext}"))
 
         from app.gui_qt.dialogs.cut_dialog import CutDialog
 
@@ -260,24 +253,50 @@ class RunFlowMixin:
             ffmpeg_bin=ffmpeg_bin,
             duration_seconds=duration,
             has_audio=has_audio,
-            default_output_path=default_output,
             parent=self,
         )
         if dlg.exec() == QDialog.DialogCode.Accepted:
             request = dlg.export_request()
             if request:
-                self._enqueue_video_cut(request)
+                self._apply_video_cut_request(request)
 
-    def _enqueue_video_cut(self, request: dict) -> None:
+    def _apply_video_cut_request(self, request: dict) -> None:
         from app.domain import video_cut
-        from app.gui_qt.main_window_parts import _ConversionQueueItem
 
         input_path = str(request.get("input_path", "") or "")
-        output_path = str(request.get("output_path", "") or "").strip()
         segments = list(request.get("segments", []) or [])
         mode = str(request.get("mode", "fast") or "fast")
-        if not input_path or not output_path or not segments:
+        if not input_path or not segments:
             return
+
+        if getattr(self, "_ui_mode", "normal") == "easy":
+            self._apply_ui_mode("normal", save=True)
+            idx = self.builder_tabs.indexOf(self.conversion_tab)
+            if idx >= 0:
+                self.builder_tabs.setCurrentIndex(idx)
+
+        output_path = self.output_path_line.text().strip()
+        try:
+            same = bool(output_path) and (
+                str(Path(output_path).resolve()).lower()
+                == str(Path(input_path).resolve()).lower()
+            )
+        except OSError:
+            same = output_path == input_path
+        if not output_path or same:
+            ext = Path(input_path).suffix.lstrip(".").lower() or normalized_output_format(
+                self.output_format_combo.currentText(), "mp4"
+            )
+            try:
+                output_path = compute_output_path_with_suffix(
+                    input_path, ext, "_cut"
+                )
+            except Exception:
+                output_path = str(
+                    Path(input_path).with_name(f"{Path(input_path).stem}_cut.{ext}")
+                )
+            set_line_edit_text_at_start(self.output_path_line, output_path)
+
         try:
             if mode == "precise":
                 command = video_cut.build_precise_cut_command(
@@ -294,32 +313,12 @@ class RunFlowMixin:
             QMessageBox.warning(self, trs("Video cut"), str(exc))
             return
 
-        try:
-            duration = float(
-                request.get("duration_seconds", 0.0)
-                or video_cut.total_duration(segments)
-            )
-        except (TypeError, ValueError):
-            duration = video_cut.total_duration(segments)
-        label = Path(output_path).name
-        item = _ConversionQueueItem(
-            queue_id=self._queue_next_id,
-            label=label,
-            input_path=input_path,
-            output_path=output_path,
-            command=command,
-            duration_seconds=max(0.0, duration),
-        )
-        self._queue_next_id += 1
-        self._queue_items.append(item)
-        self._save_queue_state()
-        self._refresh_queue_view()
-        self._show_queue_tab()
-        self._set_status(
-            trs("Video cut added to queue: {var}").replace("{var}", label, 1),
-            3000,
-        )
-        self._start_queue()
+        self._set_command_text(command)
+        self._on_command_text_edited()
+        self._update_command_mode_visual()
+        if hasattr(self, "_refresh_file_list_items"):
+            self._refresh_file_list_items()
+        self._set_status(trs("Video cut command created"), 3000)
 
     def _open_crop_editor(self) -> None:
         path = str(self.current_file_info.get("path", "") or "")
