@@ -617,9 +617,9 @@
   "Recalculate the selected preset values for the current video.": "A kiválasztott preset értékeinek újraszámolása az aktuális videóra.",
   "Preset values recalculated for the selected video.": "A preset értékei újraszámolva a kiválasztott videóra.",
   "Select a video first.": "Előbb válassz ki egy videót.",
-  "Crop": "Kivágás",
-  "Interactive crop": "Interaktív kivágás",
-  "Open the interactive crop editor for the selected video.": "Interaktív kivágás megnyitása a kijelölt videóhoz.",
+  "Crop": "Körülvágás",
+  "Interactive crop": "Interaktív körülvágás",
+  "Open the interactive crop editor for the selected video.": "Interaktív körülvágás megnyitása a kijelölt videóhoz.",
   "Width": "Szélesség",
   "Height": "Magasság",
   "Add": "Hozzáadás",
@@ -642,5 +642,7 @@
   "Original file deleted: {var}": "Eredeti fájl törölve: {var}",
   "{var} original files deleted": "{var} eredeti fájl törölve",
   "Scroll to zoom, drag to pan, double-click to reset.": "Görgővel nagyítás, húzással mozgatás, dupla kattintás az alaphelyzethez.",
-  "Drag the rectangle or its handles. Output preview: scroll to zoom, drag to pan, double-click to reset.": "Húzd a téglalapot vagy a fogantyúit. Kimeneti előnézet: görgővel nagyítás, húzással mozgatás, dupla kattintás az alaphelyzethez."
+  "Drag the rectangle or its handles. Output preview: scroll to zoom, drag to pan, double-click to reset.": "Húzd a téglalapot vagy a fogantyúit. Kimeneti előnézet: görgővel nagyítás, húzással mozgatás, dupla kattintás az alaphelyzethez.",
+  "Check now": "Ellenőrzés most",
+  "Updates": "Frissítések"
 }

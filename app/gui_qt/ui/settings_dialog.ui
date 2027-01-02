@@ -109,9 +109,6 @@ QCheckBox { color: #e0e0e0; }</string>
           <property name="text">
            <string>Check now</string>
           </property>
-          <property name="maximumWidth">
-           <number>110</number>
-          </property>
          </widget>
         </item>
        </layout>
@@ -151,9 +148,6 @@ QCheckBox { color: #e0e0e0; }</string>
          <widget class="QPushButton" name="resetLayoutButton">
           <property name="text">
            <string>Reset layout</string>
-          </property>
-          <property name="maximumWidth">
-           <number>110</number>
           </property>
          </widget>
         </item>
