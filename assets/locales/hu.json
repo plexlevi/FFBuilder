@@ -640,5 +640,7 @@
   "Yes to all": "Igen, mindet",
   "No to all": "Nem, mindet",
   "Original file deleted: {var}": "Eredeti fájl törölve: {var}",
-  "{var} original files deleted": "{var} eredeti fájl törölve"
+  "{var} original files deleted": "{var} eredeti fájl törölve",
+  "Scroll to zoom, drag to pan, double-click to reset.": "Görgővel nagyítás, húzással mozgatás, dupla kattintás az alaphelyzethez.",
+  "Drag the rectangle or its handles. Output preview: scroll to zoom, drag to pan, double-click to reset.": "Húzd a téglalapot vagy a fogantyúit. Kimeneti előnézet: görgővel nagyítás, húzással mozgatás, dupla kattintás az alaphelyzethez."
 }

@@ -399,7 +399,12 @@ class CropCanvas(QWidget):
 
 
 class CropPreviewWidget(QWidget):
-    """Shows the cropped result as it will appear in the output video."""
+    """Shows the cropped result with wheel zoom and mouse drag panning."""
+
+    _MIN_ZOOM = 1.0
+    _MAX_ZOOM = 16.0
+    _ZOOM_STEP = 1.15
+    _MARGIN = 10.0
 
     def __init__(
         self,
@@ -410,13 +415,142 @@ class CropPreviewWidget(QWidget):
         super().__init__(parent)
         self._image = image
         self._crop = crop
+        self._zoom = 1.0
+        self._pan = QPointF(0.0, 0.0)
+        self._panning = False
+        self._drag_start = QPointF()
+        self._drag_start_pan = QPointF()
         self.setMinimumSize(260, 180)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.setObjectName("cropResultPreview")
+        tip = trs("Scroll to zoom, drag to pan, double-click to reset.")
+        self.setToolTip(tip)
+        self.setProperty("_i18n_toolTip", "Scroll to zoom, drag to pan, double-click to reset.")
+
+    @property
+    def zoom(self) -> float:
+        return self._zoom
+
+    @property
+    def pan(self) -> QPointF:
+        return QPointF(self._pan)
+
+    def reset_view(self) -> None:
+        self._zoom = 1.0
+        self._pan = QPointF(0.0, 0.0)
+        self._panning = False
+        self.update()
 
     def set_crop(self, crop: tuple[int, int, int, int]) -> None:
         self._crop = crop
+        self._pan = self._clamp_pan(self._pan)
         self.update()
+
+    def _base_size(self) -> tuple[float, float, float, float]:
+        x, y, w, h = self._crop
+        iw = max(1, int(w))
+        ih = max(1, int(h))
+        avail_w = max(1.0, self.width() - 2.0 * self._MARGIN)
+        avail_h = max(1.0, self.height() - 2.0 * self._MARGIN)
+        scale = min(avail_w / iw, avail_h / ih)
+        return avail_w, avail_h, iw * scale, ih * scale
+
+    def _target_rect(
+        self,
+        *,
+        zoom: float | None = None,
+        pan: QPointF | None = None,
+    ) -> QRectF:
+        _avail_w, _avail_h, base_w, base_h = self._base_size()
+        z = self._zoom if zoom is None else zoom
+        p = self._pan if pan is None else pan
+        draw_w = base_w * z
+        draw_h = base_h * z
+        left = (self.width() - draw_w) / 2.0 + p.x()
+        top = (self.height() - draw_h) / 2.0 + p.y()
+        return QRectF(left, top, draw_w, draw_h)
+
+    def _clamp_pan(self, pan: QPointF) -> QPointF:
+        if self._zoom <= self._MIN_ZOOM + 1e-6:
+            return QPointF(0.0, 0.0)
+        avail_w, avail_h, base_w, base_h = self._base_size()
+        draw_w = base_w * self._zoom
+        draw_h = base_h * self._zoom
+        max_x = max(0.0, (draw_w - avail_w) / 2.0)
+        max_y = max(0.0, (draw_h - avail_h) / 2.0)
+        return QPointF(
+            max(-max_x, min(float(pan.x()), max_x)),
+            max(-max_y, min(float(pan.y()), max_y)),
+        )
+
+    def resizeEvent(self, event) -> None:  # noqa: N802
+        super().resizeEvent(event)
+        self._pan = self._clamp_pan(self._pan)
+
+    def wheelEvent(self, event) -> None:  # noqa: N802
+        delta = event.angleDelta().y()
+        if delta == 0:
+            return super().wheelEvent(event)
+        old_zoom = self._zoom
+        factor = self._ZOOM_STEP if delta > 0 else 1.0 / self._ZOOM_STEP
+        new_zoom = max(self._MIN_ZOOM, min(self._MAX_ZOOM, old_zoom * factor))
+        if abs(new_zoom - old_zoom) < 1e-6:
+            event.accept()
+            return
+        pos = event.position()
+        old_rect = self._target_rect()
+        if old_rect.width() > 0 and old_rect.height() > 0:
+            u = max(0.0, min(1.0, (pos.x() - old_rect.left()) / old_rect.width()))
+            v = max(0.0, min(1.0, (pos.y() - old_rect.top()) / old_rect.height()))
+        else:
+            u = v = 0.5
+        self._zoom = new_zoom
+        if new_zoom <= self._MIN_ZOOM + 1e-6:
+            self._pan = QPointF(0.0, 0.0)
+        else:
+            centered = self._target_rect(zoom=new_zoom, pan=QPointF(0.0, 0.0))
+            pan_x = pos.x() + (0.5 - u) * centered.width() - self.width() / 2.0
+            pan_y = pos.y() + (0.5 - v) * centered.height() - self.height() / 2.0
+            self._pan = self._clamp_pan(QPointF(pan_x, pan_y))
+        self.update()
+        event.accept()
+
+    def mousePressEvent(self, event) -> None:  # noqa: N802
+        if event.button() == Qt.MouseButton.LeftButton:
+            if self._zoom > self._MIN_ZOOM + 1e-6:
+                self._panning = True
+                self._drag_start = QPointF(event.position())
+                self._drag_start_pan = QPointF(self._pan)
+            event.accept()
+            return
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event) -> None:  # noqa: N802
+        if self._panning:
+            delta = event.position() - self._drag_start
+            target = QPointF(
+                self._drag_start_pan.x() + delta.x(),
+                self._drag_start_pan.y() + delta.y(),
+            )
+            self._pan = self._clamp_pan(target)
+            self.update()
+            event.accept()
+            return
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event) -> None:  # noqa: N802
+        if event.button() == Qt.MouseButton.LeftButton and self._panning:
+            self._panning = False
+            event.accept()
+            return
+        super().mouseReleaseEvent(event)
+
+    def mouseDoubleClickEvent(self, event) -> None:  # noqa: N802
+        if event.button() == Qt.MouseButton.LeftButton:
+            self.reset_view()
+            event.accept()
+            return
+        super().mouseDoubleClickEvent(event)
 
     def paintEvent(self, _event) -> None:  # noqa: N802
         painter = QPainter(self)
@@ -425,25 +559,26 @@ class CropPreviewWidget(QWidget):
         x, y, w, h = self._crop
         if w <= 0 or h <= 0:
             return
+        target = self._target_rect()
         source = QRectF(x, y, w, h)
-        margin = 10.0
-        avail_w = max(1.0, self.width() - 2 * margin)
-        avail_h = max(1.0, self.height() - 2 * margin)
-        scale = min(avail_w / w, avail_h / h)
-        draw_w = w * scale
-        draw_h = h * scale
-        target = QRectF(
-            (self.width() - draw_w) / 2.0,
-            (self.height() - draw_h) / 2.0,
-            draw_w,
-            draw_h,
-        )
         painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
         painter.drawImage(target, self._image, source)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         painter.setPen(QPen(QColor(255, 255, 255, 60), 1))
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.drawRect(target)
+
+        if self._zoom > self._MIN_ZOOM + 0.01:
+            text = f"{int(round(self._zoom * 100))}%"
+            font = painter.font()
+            font.setBold(True)
+            font.setPointSize(10)
+            painter.setFont(font)
+            metrics = painter.fontMetrics()
+            badge = QRectF(10.0, 10.0, metrics.horizontalAdvance(text) + 18.0, 24.0)
+            painter.fillRect(badge, QColor(0, 0, 0, 165))
+            painter.setPen(QColor(255, 255, 255, 235))
+            painter.drawText(badge, Qt.AlignmentFlag.AlignCenter, text)
 
 
 class _CropFrameWorkerSignals(QObject):
@@ -551,7 +686,7 @@ class CropDialog(QDialog):
         self._stack.addWidget(self._editor_page)
         self._stack.setCurrentWidget(self._editor_page)
         self._hint_label.setText(
-            trs("Drag the rectangle or its handles. Image stays unmodified until Add.")
+            trs("Drag the rectangle or its handles. Output preview: scroll to zoom, drag to pan, double-click to reset.")
         )
         self._add_button.setEnabled(True)
 
