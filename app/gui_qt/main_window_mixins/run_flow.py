@@ -1034,9 +1034,11 @@ class RunFlowMixin:
             return
 
         _r_status = "success" if exit_code == 0 else ("stopped" if self._user_stopped else "error")
+        # The selected media file is the original source; for fast-cut concat
+        # commands the command's -i argument is only a temporary .txt list.
         _r_input = str(
-            active_io.get("input_path", "")
-            or self.current_file_info.get("path", "")
+            self.current_file_info.get("path", "")
+            or active_io.get("input_path", "")
             or ""
         )
         _r_output = (
