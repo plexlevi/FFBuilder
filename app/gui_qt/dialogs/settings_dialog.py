@@ -6,20 +6,23 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import QFile, Signal
+from PySide6.QtCore import QFile, Qt, Signal
 from PySide6.QtUiTools import QUiLoader
 from PySide6.QtWidgets import (
     QPushButton,
     QCheckBox,
     QComboBox,
     QDialog,
+    QFrame,
     QLabel,
     QLineEdit,
     QRadioButton,
+    QScrollArea,
     QSpinBox,
     QVBoxLayout,
 )
 
+from app.gui_qt.dialogs._modal_backdrop import exec_with_backdrop
 from app.shared import settings as settings_manager
 from app.shared.i18n import available_languages, get_language, set_language, apply_language_to_app, trs
 
@@ -36,7 +39,9 @@ class SettingsDialog(QDialog):
         super().__init__(parent)
         self.setWindowTitle(trs("⚙  Settings"))
         self.setModal(True)
-        self.resize(520, 470)
+        self.setProperty("_closeButtonSide", "left")
+        self.resize(580, 680)
+        self.setMinimumSize(460, 420)
 
         self._settings = settings_manager.get_settings()
         self._reset_layout_requested = False
@@ -53,8 +58,15 @@ class SettingsDialog(QDialog):
         f.close()
         w.setStyleSheet("")
         outer = QVBoxLayout(self)
-        outer.setContentsMargins(0, 0, 0, 0)
-        outer.addWidget(w)
+        outer.setContentsMargins(0, 38, 0, 0)
+        scroll = QScrollArea(self)
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        scroll.setWidget(w)
+        scroll.setStyleSheet("QScrollArea { background: transparent; border: none; }")
+        scroll.viewport().setAutoFillBackground(False)
+        outer.addWidget(scroll)
 
         self.template_radio = w.findChild(QRadioButton, "templateRadio")
         self.custom_radio = w.findChild(QRadioButton, "customRadio")
@@ -65,6 +77,13 @@ class SettingsDialog(QDialog):
         self.error_sound_check = w.findChild(QCheckBox, "errorSoundCheck")
         self.auto_apply_preset_check = w.findChild(QCheckBox, "autoApplyPresetCheck")
         self.auto_start_queue_check = w.findChild(QCheckBox, "autoStartQueueCheck")
+        self.delete_original_check = w.findChild(
+            QCheckBox, "deleteOriginalAfterConversionCheck"
+        )
+        if self.delete_original_check is not None:
+            self.delete_original_check.setToolTip(
+                trs("Ask before deleting the original file after a successful conversion.")
+            )
         self.save_panes_check = w.findChild(QCheckBox, "savePanesCheck")
         self.auto_ebu_check = w.findChild(QCheckBox, "autoEbuCheck")
         self.show_console_check = w.findChild(QCheckBox, "showConsoleCheck")
@@ -92,6 +111,8 @@ class SettingsDialog(QDialog):
         self.save_panes_check.toggled.connect(self._on_settings_changed)
         self.auto_apply_preset_check.toggled.connect(self._on_settings_changed)
         self.auto_start_queue_check.toggled.connect(self._on_settings_changed)
+        if self.delete_original_check is not None:
+            self.delete_original_check.toggled.connect(self._on_settings_changed)
         self.auto_ebu_check.toggled.connect(self._on_settings_changed)
         self.show_console_check.toggled.connect(self._on_settings_changed)
         self.auto_update_check.toggled.connect(self._on_settings_changed)
@@ -120,6 +141,10 @@ class SettingsDialog(QDialog):
         self.auto_start_queue_check.setChecked(
             bool(self._settings.get("auto_start_queue_after_conversion", True))
         )
+        if self.delete_original_check is not None:
+            self.delete_original_check.setChecked(
+                bool(self._settings.get("delete_original_after_conversion", False))
+            )
         self.auto_ebu_check.setChecked(bool(self._settings.get("auto_ebu_analysis", False)))
         self.show_console_check.setChecked(bool(self._settings.get("show_ffmpeg_console", False)))
         self.auto_update_check.setChecked(bool(self._settings.get("auto_check_updates", True)))
@@ -134,6 +159,9 @@ class SettingsDialog(QDialog):
                 break
         self._is_loading_values = False
         self._update_example()
+
+    def exec(self) -> int:
+        return exec_with_backdrop(self)
 
     def _request_layout_reset(self) -> None:
         self._reset_layout_requested = True
@@ -183,6 +211,10 @@ class SettingsDialog(QDialog):
                 "save_pane_sizes": self.save_panes_check.isChecked(),
                 "auto_apply_last_preset": self.auto_apply_preset_check.isChecked(),
                 "auto_start_queue_after_conversion": self.auto_start_queue_check.isChecked(),
+                "delete_original_after_conversion": bool(
+                    self.delete_original_check is not None
+                    and self.delete_original_check.isChecked()
+                ),
                 "auto_ebu_analysis": self.auto_ebu_check.isChecked(),
                 "show_ffmpeg_console": self.show_console_check.isChecked(),
                 "auto_check_updates": self.auto_update_check.isChecked(),

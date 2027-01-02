@@ -630,5 +630,15 @@
   "Drag the rectangle or its handles. Image stays unmodified until Add.": "Húzd a téglalapot vagy a fogantyúit. A kép az Add gombig változatlan marad.",
   "Loading video preview...": "Videó előnézet betöltése...",
   "Keep centered": "Középen tartás",
-  "Resize stays centered; drag inside the box to move it freely.": "Átméretezésnél középen marad; a téglalapon belüli húzással szabadon mozgatható."
+  "Resize stays centered; drag inside the box to move it freely.": "Átméretezésnél középen marad; a téglalapon belüli húzással szabadon mozgatható.",
+  "Delete original after conversion": "Eredeti törlése konvertálás után",
+  "Ask before deleting the original file after a successful conversion.": "Kérdezzen rá a sikeres konvertálás után az eredeti fájl törlésére.",
+  "Delete original file?": "Töröljük az eredeti fájlt?",
+  "Are you sure you want to delete the original file after conversion?": "Biztos, hogy törölni szeretnéd az eredeti fájlt a konvertálás után?",
+  "Converted output:": "Konvertált kimenet:",
+  "More completed conversions are waiting: {var}": "További befejezett konverziók várnak: {var}",
+  "Yes to all": "Igen, mindet",
+  "No to all": "Nem, mindet",
+  "Original file deleted: {var}": "Eredeti fájl törölve: {var}",
+  "{var} original files deleted": "{var} eredeti fájl törölve"
 }

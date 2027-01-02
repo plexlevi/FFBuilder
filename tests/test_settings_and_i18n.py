@@ -13,6 +13,7 @@ def test_settings_cache_save_and_skip_unchanged(tmp_path, monkeypatch):
     assert defaults["easy_quality"] == 60
     assert defaults["ui_mode"] == "easy"
     assert defaults["window_size"] == "1107x866"
+    assert defaults["delete_original_after_conversion"] is False
     assert path.exists()
 
     settings_manager.save_settings({"easy_quality": 77})
@@ -86,3 +87,13 @@ def test_default_layout_settings_are_new_defaults():
     assert layout["window_size"] == "1107x866"
     assert layout["splitter_conversion_vertical"] == "520,320"
     assert layout["splitter_files_metadata"] == "260,260"
+
+
+def test_delete_original_setting_persists(tmp_path, monkeypatch):
+    path = tmp_path / "ffbuilder_settings.json"
+    monkeypatch.setattr(settings_manager, "_SETTINGS_PATH", path)
+    settings_manager.invalidate_settings_cache()
+    assert settings_manager.get_settings()["delete_original_after_conversion"] is False
+    settings_manager.save_settings({"delete_original_after_conversion": True})
+    settings_manager.invalidate_settings_cache()
+    assert settings_manager.get_settings()["delete_original_after_conversion"] is True

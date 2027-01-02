@@ -74,5 +74,6 @@ Queueing **Concatenate selected videos**:
 ## Progress, sounds and log
 
 - Progress and ETA are parsed from FFmpeg's output for the active job; the footer/status bar updates live.
+- If **Settings → Queue → Delete original after conversion** is enabled, completed queue items collect delete confirmations; after the queue becomes idle they are shown one-by-one (with **Yes to all** / **No to all** when multiple are waiting).
 - Success/error notification sounds can be toggled in **Settings → Sound notification**.
 - Every finished job is appended to the **Log** tab / `conversions.log`.

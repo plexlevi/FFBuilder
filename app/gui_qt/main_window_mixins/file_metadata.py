@@ -334,6 +334,64 @@ class FileMetadataMixin:
         self._apply_file_item_display(item, info, None)
         return item
 
+    def _remove_paths_from_loaded_files(self, paths: list[str]) -> None:
+        """Remove successfully deleted source files from the loaded file list."""
+        raw_paths = [str(p) for p in (paths or []) if str(p or "").strip()]
+        if not raw_paths or not hasattr(self, "files_list_widget"):
+            return
+
+        def _norm(value: object) -> str:
+            text = str(value or "").strip()
+            if not text:
+                return ""
+            try:
+                return str(Path(text).resolve()).lower()
+            except OSError:
+                return text.lower()
+
+        removed_keys = {_norm(p) for p in raw_paths}
+        removed_keys.discard("")
+        new_files = [
+            info
+            for info in self.files
+            if _norm(info.get("path", "")) not in removed_keys
+        ]
+        if len(new_files) == len(self.files):
+            return
+
+        old_current = self.files_list_widget.currentRow()
+        old_path = str(
+            (getattr(self, "current_file_info", None) or {}).get("path", "") or ""
+        )
+        self.files[:] = new_files
+        self._rebuild_file_index()
+
+        for raw in raw_paths:
+            self._file_thumbnails.pop(raw, None)
+            self._pending_thumbnail_paths.discard(raw)
+            self._pending_metadata_paths.discard(raw)
+            self._pending_loudness_paths.discard(raw)
+            self._loudness_progress.pop(raw, None)
+            if hasattr(self, "_remove_recent_file"):
+                try:
+                    self._remove_recent_file(raw)
+                except Exception:
+                    pass
+
+        if self.files:
+            current_idx = self._file_index_by_path.get(old_path)
+            if current_idx is None:
+                current_idx = max(0, min(old_current, len(self.files) - 1))
+            self._rebuild_files_list_widget(current_row=current_idx)
+            self._on_file_selected(current_idx)
+        else:
+            self._rebuild_files_list_widget(current_row=-1)
+            self._clear_selected_file_state()
+        self._update_files_status_label()
+        self._update_clear_files_button()
+        if hasattr(self, "_sync_easy_state"):
+            self._sync_easy_state()
+
     def _rebuild_files_list_widget(self, *, current_row: int | None = None) -> None:
         if current_row is None:
             current_row = self.files_list_widget.currentRow()

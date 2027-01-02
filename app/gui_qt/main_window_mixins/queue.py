@@ -736,6 +736,8 @@ class QueueFlowMixin:
                 has_skipped = any(item.status == "Skipped" for item in self._queue_items)
                 if not has_errors and not has_skipped:
                     self._play_notification_sound("success")
+                if hasattr(self, "_maybe_process_pending_delete_prompts"):
+                    QTimer.singleShot(0, self._maybe_process_pending_delete_prompts)
                 return
 
             if self._should_defer_queue_item(next_item):

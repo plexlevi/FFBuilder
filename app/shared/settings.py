@@ -44,6 +44,7 @@ _DEFAULTS: dict = {
     "auto_ebu_analysis": False,
     "show_ffmpeg_console": False,
     "auto_start_queue_after_conversion": True,
+    "delete_original_after_conversion": False,
     "ui_mode": "easy",
     "easy_last_preset": "",
     "easy_resolution": "original",

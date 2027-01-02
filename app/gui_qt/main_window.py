@@ -128,6 +128,8 @@ class MainWindow(
         self._graph_save_failed = 0
         self._auto_run_command: str | None = None
         self._queue_pending_start: bool = False
+        self._pending_original_deletions: list[dict] = []
+        self._delete_prompt_active: bool = False
         self._pending_metadata_paths: set[str] = set()
         self._file_thumbnails: dict[str, object] = {}
         self._pending_thumbnail_paths: set[str] = set()

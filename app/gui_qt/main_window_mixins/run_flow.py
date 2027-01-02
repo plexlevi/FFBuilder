@@ -680,6 +680,187 @@ class RunFlowMixin:
             self.run_progress.setProperty("maximum", 100)
             self.run_progress.setProperty("value", int(pct))
 
+    # ------------------------------------------------------------------ delete original
+
+    @staticmethod
+    def _valid_original_delete_paths(
+        input_path: str, output_path: str
+    ) -> tuple[str, str, str] | None:
+        inp = str(input_path or "").strip()
+        out = str(output_path or "").strip()
+        if not inp or not out:
+            return None
+        try:
+            inp_p = Path(inp)
+            out_p = Path(out)
+            if not inp_p.is_file() or not out_p.is_file():
+                return None
+            if out_p.stat().st_size <= 0:
+                return None
+            inp_key = str(inp_p.resolve()).lower()
+            out_key = str(out_p.resolve()).lower()
+            if inp_key == out_key:
+                return None
+            return inp, out, inp_key
+        except OSError:
+            return None
+
+    def _queue_original_delete_if_needed(
+        self, input_path: str, output_path: str, label: str = ""
+    ) -> None:
+        """Queue a pending delete-original confirmation after a success."""
+        if not bool(
+            settings_manager.get_settings().get(
+                "delete_original_after_conversion", False
+            )
+        ):
+            return
+        validated = self._valid_original_delete_paths(input_path, output_path)
+        if validated is None:
+            return
+        inp, out, key = validated
+        pending = getattr(self, "_pending_original_deletions", None)
+        if pending is None:
+            self._pending_original_deletions = []
+            pending = self._pending_original_deletions
+        if any(str(entry.get("key", "")) == key for entry in pending):
+            return
+        pending.append(
+            {
+                "input_path": inp,
+                "output_path": out,
+                "label": str(label or Path(inp).name),
+                "key": key,
+            }
+        )
+
+    def _has_pending_conversion_activity(self) -> bool:
+        if is_process_running(self._process) or getattr(self, "_queue_active_item", None) is not None:
+            return True
+        if bool(getattr(self, "_queue_pending_start", False)):
+            return True
+        return any(
+            getattr(item, "status", "") in ("Waiting", "Deferred")
+            for item in (getattr(self, "_queue_items", None) or [])
+        )
+
+    def _delete_original_now(self, entry: dict) -> tuple[str, str]:
+        validated = self._valid_original_delete_paths(
+            str(entry.get("input_path", "") or ""),
+            str(entry.get("output_path", "") or ""),
+        )
+        if validated is None:
+            return "", ""
+        inp = validated[0]
+        try:
+            Path(inp).unlink()
+            return inp, ""
+        except OSError as exc:
+            return "", f"{Path(inp).name}: {exc}"
+
+    def _finalize_original_deletions(
+        self, deleted_paths: list[str], failures: list[str]
+    ) -> None:
+        if deleted_paths:
+            if hasattr(self, "_remove_paths_from_loaded_files"):
+                self._remove_paths_from_loaded_files(deleted_paths)
+            if len(deleted_paths) == 1:
+                message = trs("Original file deleted: {var}").replace(
+                    "{var}", Path(deleted_paths[0]).name, 1
+                )
+            else:
+                message = trs("{var} original files deleted").replace(
+                    "{var}", str(len(deleted_paths)), 1
+                )
+            self._set_status(message, 3500)
+        if failures:
+            QMessageBox.warning(self, trs("Delete originals"), "\n".join(failures))
+
+    def _maybe_process_pending_delete_prompts(self) -> None:
+        if getattr(self, "_delete_prompt_active", False):
+            return
+        pending = getattr(self, "_pending_original_deletions", None)
+        if not pending:
+            return
+        if self._has_pending_conversion_activity():
+            return
+        if not bool(
+            settings_manager.get_settings().get(
+                "delete_original_after_conversion", False
+            )
+        ):
+            pending.clear()
+            return
+
+        # Do not stack a delete prompt on top of another embedded dialog
+        # (Settings, Crop, FFmpeg installer, ...).
+        try:
+            from app.gui_qt.dialogs._modal_backdrop import ModalBackdrop
+
+            if any(
+                isinstance(widget, ModalBackdrop) and widget.isVisible()
+                for widget in self.findChildren(ModalBackdrop)
+            ):
+                QTimer.singleShot(200, self._maybe_process_pending_delete_prompts)
+                return
+        except Exception:
+            pass
+
+        self._delete_prompt_active = True
+        deleted_paths: list[str] = []
+        failures: list[str] = []
+        try:
+            while pending:
+                entry = pending.pop(0)
+                if self._valid_original_delete_paths(
+                    str(entry.get("input_path", "") or ""),
+                    str(entry.get("output_path", "") or ""),
+                ) is None:
+                    continue
+                if not bool(
+                    settings_manager.get_settings().get(
+                        "delete_original_after_conversion", False
+                    )
+                ):
+                    pending.clear()
+                    break
+                from app.gui_qt.dialogs.delete_original_dialog import (
+                    DeleteOriginalDialog,
+                )
+
+                dlg = DeleteOriginalDialog(
+                    str(entry.get("input_path", "") or ""),
+                    str(entry.get("output_path", "") or ""),
+                    label=str(entry.get("label", "") or ""),
+                    remaining_count=len(pending),
+                    parent=self,
+                )
+                dlg.exec()
+                choice = dlg.choice
+                if choice == "yes":
+                    deleted, error = self._delete_original_now(entry)
+                    if deleted:
+                        deleted_paths.append(deleted)
+                    if error:
+                        failures.append(error)
+                elif choice == "no":
+                    continue
+                elif choice == "yes_all":
+                    for target in [entry, *pending]:
+                        deleted, error = self._delete_original_now(target)
+                        if deleted:
+                            deleted_paths.append(deleted)
+                        if error:
+                            failures.append(error)
+                    pending.clear()
+                    break
+                elif choice == "no_all":
+                    pending.clear()
+                    break
+        finally:
+            self._delete_prompt_active = False
+            self._finalize_original_deletions(deleted_paths, failures)
+
     def _on_process_finished(self, exit_code: int, _status) -> None:
         """Handle FFmpeg process completion (blocking mode)."""
         # Stop the periodic progress update timer
@@ -693,8 +874,15 @@ class RunFlowMixin:
         if queue_item is not None:
             queue_result = apply_queue_item_finish_state(queue_item, exit_code, self._user_stopped)
             delete_failures: list[str] = []
+            had_concat_delete = bool(getattr(queue_item, "delete_inputs", None))
             if queue_item.status == "Done":
                 delete_failures = self._delete_concat_originals(queue_item)
+                if not had_concat_delete:
+                    self._queue_original_delete_if_needed(
+                        queue_item.input_path,
+                        self._queue_actual_output_path(queue_item),
+                        queue_item.label,
+                    )
             _q_status = "success" if exit_code == 0 else ("stopped" if self._user_stopped else "error")
             self.append_conversion_log(queue_item.input_path, queue_item.output_path, _q_status, exit_code, self._ffmpeg_full_log)
             self._set_status(queue_result["status_text"], int(queue_result["timeout_ms"]))
@@ -715,6 +903,7 @@ class RunFlowMixin:
                 QTimer.singleShot(0, self._start_next_queue_item)
             else:
                 self._refresh_queue_controls()
+            QTimer.singleShot(0, self._maybe_process_pending_delete_prompts)
             return
 
         _r_status = "success" if exit_code == 0 else ("stopped" if self._user_stopped else "error")
@@ -752,6 +941,17 @@ class RunFlowMixin:
             self._play_notification_sound(str(finish_result["play_sound"]))
         show_finish_error_dialog(self, finish_result)
         self._sync_easy_after_run_state()
+        if exit_code == 0 and not self._user_stopped:
+            delete_output = (
+                extract_command_output_path(self.command_preview.toPlainText())
+                or _r_output
+            )
+            self._queue_original_delete_if_needed(
+                _r_input,
+                delete_output,
+                Path(_r_input).name if _r_input else "",
+            )
+        QTimer.singleShot(0, self._maybe_process_pending_delete_prompts)
         if schedule_next_queue_start(
             finish_result.get("start_next_delay_ms"),
             self._start_next_queue_item,
