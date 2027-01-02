@@ -78,7 +78,7 @@ PARAM_SECTIONS = [
                 "type": "combo",
                 "default": "auto",
                 "options": ["auto", "cuda", "videotoolbox", "vaapi", "qsv", "opencl", "d3d11va"],
-                "enabled_default": False,
+                "enabled_default": True,
             },
             {
                 "key": "-ss",
@@ -133,7 +133,7 @@ PARAM_SECTIONS = [
             {
                 "key": "-c:v",
                 "type": "combo",
-                "default": "libx264",
+                "default": "{codec}",
                 "options": [
                     # FFBuilder placeholders (auto GPU encoder with CPU fallback)
                     "{codec}", "{codec:hevc}", "{codec:av1}",
@@ -369,7 +369,7 @@ PARAM_SECTIONS = [
                     "copy", "aac", "libmp3lame", "libopus", "libvorbis",
                     "flac", "pcm_s16le", "pcm_s24le", "ac3", "eac3",
                 ],
-                "enabled_default": True,
+                "enabled_default": False,
             },
             {
                 "key": "-b:a",

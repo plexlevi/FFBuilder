@@ -51,7 +51,7 @@ The editable command preview shows the exact FFmpeg command for the selected inp
 - **Automatic mode:** while a preset is active and not manually edited, changing input/output paths updates the command automatically.
 - **Manual editing:** typing directly in the preview switches to manual mode — the command becomes primary; changing the selected file/output remaps only the input and output paths inside your edited command.
 - **Visual editor...** opens the visual parameter editor (see below).
-- **Default state** resets the command to the default visual-editor command.
+- **Default state** resets the command to `ffmpeg -y -hwaccel auto -i {input} -c:v {codec} {output}` (with actual input/output paths when a file is selected). The same command is used when no preset is active, e.g. when **Automatically apply last used preset** is disabled.
 - Right-click the preview for Undo/Redo/Cut/Copy/Paste/Clear and **Copy command** (`Ctrl+Shift+C`).
 - Invalid/empty commands are caught by validation before running.
 

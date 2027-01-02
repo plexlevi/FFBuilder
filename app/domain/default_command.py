@@ -54,6 +54,5 @@ def build_default_visual_command(
             continue
         parts += _default_param_args(param)
 
-    fmt = (output_format or "mp4").strip().lstrip(".") or "mp4"
-    parts.append(cmd_macros.quote_if_needed(output_path or f"{{output}}.{fmt}"))
+    parts.append(cmd_macros.quote_if_needed(output_path or "{output}"))
     return " ".join(parts)
