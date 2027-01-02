@@ -948,14 +948,14 @@ class CutDialog(QDialog):
     # -- UI shell -----------------------------------------------------------
     def _build_shell_ui(self) -> None:
         outer = QVBoxLayout(self)
-        outer.setContentsMargins(20, 42, 20, 16)
-        outer.setSpacing(10)
+        outer.setContentsMargins(20, 10, 20, 14)
+        outer.setSpacing(8)
 
         header_row = QHBoxLayout()
-        header_row.setContentsMargins(0, 0, 0, 0)
+        header_row.setContentsMargins(28, 0, 0, 0)
         title = QLabel(trs("Video cut"), self)
         title.setStyleSheet("font-size: 16pt; font-weight: 600;")
-        header_row.addWidget(title)
+        header_row.addWidget(title, 0, Qt.AlignmentFlag.AlignVCenter)
         header_row.addStretch(1)
         self._source_info = QLabel(Path(self._input_path).name, self)
         header_row.addWidget(self._source_info)
