@@ -87,6 +87,7 @@ The **Crop** button right next to **Visual editor...** opens an interactive crop
 The **Video cut** (**Vágás**) button sits to the left of **Crop** (right of **Visual editor...**) and opens a lightweight cutter for the selected video:
 
 - **Timeline** with progressive thumbnails and playhead — click/drag to seek; the preview frame updates in the background. Only a few lightweight thumbnails are generated initially (fast input seeking); more are cached from preview frames while scrubbing, so long videos open quickly.
+- **Timeline zoom/pan:** scroll the mouse wheel over the timeline to zoom (up to 64×, anchored at the cursor); use **Shift+scroll**, **middle-mouse drag**, or the horizontal scrollbar below the timeline to pan the visible range. A zoom badge shows the current magnification; zooming fully out resets to the whole video.
 - **Split at playhead** cuts the segment under the playhead; click a segment on the timeline to select it, drag its edges to trim it individually, and use the compact toolbar **↑ / ↓** buttons to reorder the output sequence or **Delete segment** to remove it.
 - **Precise cut** checkbox (unchecked by default): off = **fast copy** with the FFmpeg concat demuxer and `-c copy` (no re-encode, keyframe-accurate, quickest); on = frame-accurate `trim`/`atrim` + `concat` filters with libx264/AAC re-encoding.
 - **Apply** generates the FFmpeg command and inserts it into the normal command preview (manual mode), just like any other conversion — edit the output path/format, then **Run** or add it to the queue normally.

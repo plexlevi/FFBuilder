@@ -671,5 +671,7 @@
   "Insert the generated FFmpeg cut command into the command preview.": "A létrehozott FFmpeg vágási parancs beillesztése a parancs előnézetébe.",
   "Fast copy is default: keyframe-accurate, no re-encode. Enable precise cut for frame-accurate re-encoding.": "Alapértelmezett a gyors másolás: keyframe-pontos, újrakódolás nélkül. Pipáld be a pontos vágást a frame-pontos újrakódoláshoz.",
   "Click or drag on the timeline to move the playhead. Click a segment to select it, drag its edges to trim, and use the toolbar to split or reorder.": "Kattints vagy húzz a timeline-on a lejátszásfej mozgatásához. Kattints egy szegmensre a kijelöléséhez, húzd a széleit a trimmeléshez, a toolbarral pedig vághatsz vagy átrendezhetsz.",
-  "Video cut command created": "Vágási parancs létrehozva"
+  "Video cut command created": "Vágási parancs létrehozva",
+  "Click or drag on the timeline to move the playhead. Drag the selected segment edges to trim. Scroll to zoom; Shift+scroll or middle-drag to pan.": "Kattints vagy húzz a timeline-on a lejátszásfej mozgatásához. A kijelölt szegmens széleit húzva trimmelhetsz. Görgővel nagyíthatsz; Shift+görgő vagy középső gombos húzás a mozgatás.",
+  "Click or drag on the timeline to move the playhead. Click a segment to select it, drag its edges to trim, and use the toolbar to split or reorder. Scroll to zoom the timeline; Shift+scroll or middle-drag to pan.": "Kattints vagy húzz a timeline-on a lejátszásfej mozgatásához. Kattints egy szegmensre a kijelöléséhez, húzd a széleit a trimmeléshez, a toolbarral pedig vághatsz vagy átrendezhetsz. Görgővel nagyíthatod a timeline-t; Shift+görgő vagy középső gombos húzás a mozgatás."
 }
