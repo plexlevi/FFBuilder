@@ -132,6 +132,11 @@ class CutTimelineWidget(QWidget):
         self._panning = False
         self._pan_start_x = 0.0
         self._pan_start_view = 0.0
+        self._scrub_last_x = 0.0
+        self._scrub_edge_dir = 0
+        self._scrub_scroll_timer = QTimer(self)
+        self._scrub_scroll_timer.setInterval(30)
+        self._scrub_scroll_timer.timeout.connect(self._on_scrub_scroll_tick)
         self.setMinimumHeight(142)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.setToolTip(
@@ -636,6 +641,8 @@ class CutTimelineWidget(QWidget):
         if idx is not None:
             self.segment_selected.emit(idx)
         self._drag_mode = "scrub"
+        self._scrub_last_x = float(pos.x())
+        self._update_scrub_edge_dir(float(pos.x()))
         self.playhead_changed.emit(t)
         event.accept()
 
@@ -663,11 +670,55 @@ class CutTimelineWidget(QWidget):
             event.accept()
             return
         if self._drag_mode == "scrub":
-            t = self._time_for_x(pos.x())
-            self.playhead_changed.emit(t)
+            track = self._track_rect()
+            x = float(pos.x())
+            self._update_scrub_edge_dir(x)
+            if track.width() > 0:
+                dx = x - self._scrub_last_x
+                self._scrub_last_x = x
+                target = max(
+                    0.0,
+                    min(
+                        self._duration,
+                        self._playhead + dx * self.visible_duration() / track.width(),
+                    ),
+                )
+                if abs(target - self._playhead) > 1e-9:
+                    self.playhead_changed.emit(target)
             event.accept()
             return
         super().mouseMoveEvent(event)
+
+    def _update_scrub_edge_dir(self, x: float) -> None:
+        track = self._track_rect()
+        edge = max(18.0, track.width() * 0.03)
+        if x >= track.right() - edge:
+            self._scrub_edge_dir = 1
+        elif x <= track.left() + edge:
+            self._scrub_edge_dir = -1
+        else:
+            self._scrub_edge_dir = 0
+        if self._drag_mode == "scrub" and self._scrub_edge_dir != 0:
+            if not self._scrub_scroll_timer.isActive():
+                self._scrub_scroll_timer.start()
+        else:
+            self._scrub_scroll_timer.stop()
+
+    def _on_scrub_scroll_tick(self) -> None:
+        if self._drag_mode != "scrub" or self._scrub_edge_dir == 0:
+            self._scrub_scroll_timer.stop()
+            return
+        step = (
+            self._scrub_edge_dir
+            * self.visible_duration()
+            * 0.6
+            * (self._scrub_scroll_timer.interval() / 1000.0)
+        )
+        target = max(0.0, min(self._duration, self._playhead + step))
+        if abs(target - self._playhead) < 1e-9:
+            self._scrub_scroll_timer.stop()
+            return
+        self.playhead_changed.emit(target)
 
     def mouseReleaseEvent(self, event) -> None:  # noqa: N802
         if event.button() == Qt.MouseButton.MiddleButton and self._panning:
@@ -677,6 +728,8 @@ class CutTimelineWidget(QWidget):
         if event.button() == Qt.MouseButton.LeftButton and self._drag_mode is not None:
             self._drag_mode = None
             self._trim_index = -1
+            self._scrub_edge_dir = 0
+            self._scrub_scroll_timer.stop()
             event.accept()
             return
         super().mouseReleaseEvent(event)
