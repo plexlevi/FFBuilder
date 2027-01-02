@@ -983,16 +983,7 @@ class CutDialog(QDialog):
         self._editor_page = self._build_editor_page()
         self._stack.addWidget(self._editor_page)
         self._stack.setCurrentWidget(self._editor_page)
-        self._hint_label.setText(
-            trs(
-                "Click or drag on the timeline to move the playhead. "
-                "The view follows the playhead page-by-page when it leaves the visible range. "
-                "Click a segment to select it, drag its edges to trim. "
-                "J/K/L: shuttle, K+L / K+J: step one frame, B: split, "
-                "X: delete/restore segment. "
-                "Scroll or pinch to zoom; Shift+scroll, middle-drag or scrollbar to pan."
-            )
-        )
+        self._hint_label.setText(self._default_hint_text())
         self._export_button.setEnabled(True)
         if hasattr(self, "_timeline"):
             self._timeline.add_thumbnail(0.0, self._image)
@@ -1078,7 +1069,7 @@ class CutDialog(QDialog):
         footer.setSpacing(8)
         self._hint_label = QLabel("", self)
         self._hint_label.setWordWrap(True)
-        self._hint_label.setStyleSheet("font-size: 10pt; opacity: 0.75;")
+        self._hint_label.setStyleSheet("font-size: 12pt; opacity: 0.88;")
         footer.addWidget(self._hint_label, 1)
         self._cancel_button = QPushButton(trs("Cancel"), self)
         self._cancel_button.setObjectName("cutCancelButton")
@@ -1095,6 +1086,13 @@ class CutDialog(QDialog):
         self._export_button.clicked.connect(self._on_export_clicked)
         footer.addWidget(self._export_button)
         outer.addLayout(footer)
+
+    @staticmethod
+    def _default_hint_text() -> str:
+        return trs(
+            "Vágás a lejátszásfejnél · Szegmens mozgatása fel/le · "
+            "Szegmens törlése/visszaállítása · Pontos vágás · Alkalmaz"
+        )
 
     # -- editor page --------------------------------------------------------
     def _build_editor_page(self) -> QWidget:
@@ -1363,16 +1361,7 @@ class CutDialog(QDialog):
         self._segments = new_segments
         self._selected = new_idx
         self._refresh_all(select_index=new_idx, move_playhead=False)
-        self._hint_label.setText(
-            trs(
-                "Click or drag on the timeline to move the playhead. "
-                "The view follows the playhead page-by-page when it leaves the visible range. "
-                "Click a segment to select it, drag its edges to trim. "
-                "J/K/L: shuttle, K+L / K+J: step one frame, B: split, "
-                "X: delete/restore segment. "
-                "Scroll or pinch to zoom; Shift+scroll, middle-drag or scrollbar to pan."
-            )
-        )
+        self._hint_label.setText(self._default_hint_text())
 
     def _delete_selected_segment(self) -> None:
         if len(self._segments) <= 1 or not (0 <= self._selected < len(self._segments)):
