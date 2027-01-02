@@ -262,11 +262,34 @@ class CutTimelineWidget(QWidget):
         self._thumbs.append((t, image))
         self._thumbs.sort(key=lambda pair: pair[0])
         if len(self._thumbs) > 240:
-            # Keep a bounded cache, dropping entries farthest from the view.
+            # Keep a bounded cache: retain the best thumbnail for each visible
+            # tile, then fill the rest with entries nearest the view.
+            step = self._tile_step_time()
+            tolerance = max(0.005, step * 0.35)
+            samples = self._tile_sample_times()
+            keep_indices: set[int] = set()
+            for sample in samples:
+                best_idx = -1
+                best_diff = tolerance
+                for idx, pair in enumerate(self._thumbs):
+                    diff = abs(pair[0] - sample)
+                    if diff <= best_diff:
+                        best_diff = diff
+                        best_idx = idx
+                if best_idx >= 0:
+                    keep_indices.add(best_idx)
             mid = self._view_start + self.visible_duration() / 2.0
-            self._thumbs.sort(key=lambda pair: abs(pair[0] - mid))
-            self._thumbs = self._thumbs[:240]
-            self._thumbs.sort(key=lambda pair: pair[0])
+            others = [
+                (idx, pair)
+                for idx, pair in enumerate(self._thumbs)
+                if idx not in keep_indices
+            ]
+            others.sort(key=lambda item: abs(item[1][0] - mid))
+            remaining = max(0, 240 - len(keep_indices))
+            keep_indices.update(idx for idx, _pair in others[:remaining])
+            self._thumbs = [
+                pair for idx, pair in enumerate(self._thumbs) if idx in keep_indices
+            ]
         self.update()
 
     def _tile_width(self) -> float:
@@ -738,6 +761,7 @@ class _CutFrameWorker(QRunnable):
 
 class _CutThumbBatchWorkerSignals(QObject):
     thumb = Signal(float, bytes)
+    failed = Signal(float)
     done = Signal()
 
 
@@ -764,6 +788,11 @@ class _CutThumbBatchWorker(QRunnable):
             if data:
                 try:
                     self.signals.thumb.emit(float(timestamp), bytes(data))
+                except RuntimeError:
+                    return
+            else:
+                try:
+                    self.signals.failed.emit(float(timestamp))
                 except RuntimeError:
                     return
         try:
@@ -820,7 +849,7 @@ class CutDialog(QDialog):
         self._seek_timer.timeout.connect(self._request_frame_at_wanted)
         self._thumb_worker: _CutThumbBatchWorker | None = None
         self._thumb_worker_running = False
-        self._thumb_attempted: list[float] = []
+        self._thumb_failed_times: list[float] = []
         self._thumb_timer = QTimer(self)
         self._thumb_timer.setSingleShot(True)
         self._thumb_timer.setInterval(90)
@@ -1090,14 +1119,14 @@ class CutDialog(QDialog):
 
     def _on_timeline_view_changed(self) -> None:
         self._update_timeline_scrollbar()
-        if hasattr(self, "_thumb_timer"):
+        if hasattr(self, "_thumb_timer") and not self._thumb_timer.isActive():
             self._thumb_timer.start()
 
     def _request_timeline_thumbnails(self) -> None:
         if self._cancelled or not hasattr(self, "_timeline"):
             return
         missing = self._timeline.missing_thumbnail_times(
-            exclude=self._thumb_attempted
+            exclude=self._thumb_failed_times
         )
         if not missing:
             return
@@ -1106,14 +1135,12 @@ class CutDialog(QDialog):
         batch = missing[:10]
         if not batch:
             return
-        self._thumb_attempted.extend(batch)
-        if len(self._thumb_attempted) > 400:
-            self._thumb_attempted = self._thumb_attempted[-400:]
         self._thumb_worker_running = True
         worker = _CutThumbBatchWorker(
             self._input_path, self._ffmpeg_bin, batch
         )
         worker.signals.thumb.connect(self._on_timeline_thumb_ready)
+        worker.signals.failed.connect(self._on_timeline_thumb_failed)
         worker.signals.done.connect(self._on_timeline_thumb_batch_done)
         self._thumb_worker = worker
         QThreadPool.globalInstance().start(worker)
@@ -1123,8 +1150,18 @@ class CutDialog(QDialog):
             return
         image = QImage.fromData(bytes(png), "PNG")
         if image.isNull() or not hasattr(self, "_timeline"):
+            if hasattr(self, "_timeline"):
+                self._on_timeline_thumb_failed(float(timestamp))
             return
         self._timeline.add_thumbnail(float(timestamp), image)
+
+    def _on_timeline_thumb_failed(self, timestamp: float) -> None:
+        t = float(timestamp)
+        if any(abs(t - existing) < 0.05 for existing in self._thumb_failed_times):
+            return
+        self._thumb_failed_times.append(t)
+        if len(self._thumb_failed_times) > 400:
+            self._thumb_failed_times = self._thumb_failed_times[-400:]
 
     def _on_timeline_thumb_batch_done(self) -> None:
         self._thumb_worker_running = False
@@ -1225,7 +1262,7 @@ class CutDialog(QDialog):
             self._update_playhead_label()
         if hasattr(self, "_timeline_scroll"):
             self._update_timeline_scrollbar()
-        if hasattr(self, "_thumb_timer"):
+        if hasattr(self, "_thumb_timer") and not self._thumb_timer.isActive():
             self._thumb_timer.start()
         if request_frame and self.has_frame:
             self._schedule_frame(t)
@@ -1528,8 +1565,6 @@ class CutDialog(QDialog):
             image = QImage.fromData(bytes(png))
             if not image.isNull() and hasattr(self, "_preview_widget"):
                 self._preview_widget.set_image(image)
-                if hasattr(self, "_timeline"):
-                    self._timeline.add_thumbnail(frame_time, image)
         self._continue_pending_frame()
 
     def _on_frame_failed(self, _request_id: int, _message: str) -> None:
