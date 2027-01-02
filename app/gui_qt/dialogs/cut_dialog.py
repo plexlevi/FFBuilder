@@ -592,6 +592,28 @@ class CutTimelineWidget(QWidget):
         shift = bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier)
         if (delta_y == 0 and delta_x == 0):
             return super().wheelEvent(event)
+        is_touchpad_scroll = False
+        try:
+            pixel_delta = event.pixelDelta()
+            if pixel_delta is not None and not pixel_delta.isNull():
+                is_touchpad_scroll = True
+        except Exception:
+            pass
+        try:
+            phase = event.phase()
+            if phase != Qt.ScrollPhase.NoScrollPhase:
+                is_touchpad_scroll = True
+        except Exception:
+            pass
+        if is_touchpad_scroll:
+            # Two-finger vertical touchpad scrolling must do nothing (no zoom).
+            if delta_x != 0 and abs(delta_x) > abs(delta_y):
+                direction = -1.0 if delta_x > 0 else 1.0
+                self.set_view_start(
+                    self._view_start + direction * self.visible_duration() * 0.15
+                )
+            event.accept()
+            return
         if shift or (delta_y == 0 and delta_x != 0):
             amount = delta_x if delta_x != 0 else delta_y
             direction = -1.0 if amount > 0 else 1.0
