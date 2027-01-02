@@ -355,6 +355,19 @@ class UiWiringMixin:
         self.crop_button.setAutoDefault(False)
         self.crop_button.clicked.connect(self._open_crop_editor)
         self.preview_header_layout.insertWidget(3, self.crop_button)
+        self.cut_button = QPushButton(trs("Video cut"), self._ui.bottomPreviewWidget)
+        self.cut_button.setObjectName("cutButton")
+        self.cut_button.setProperty("_i18n_text", "Video cut")
+        self.cut_button.setProperty(
+            "_i18n_toolTip",
+            "Open the simple video cutter for the selected video.",
+        )
+        self.cut_button.setToolTip(
+            trs("Open the simple video cutter for the selected video.")
+        )
+        self.cut_button.setAutoDefault(False)
+        self.cut_button.clicked.connect(self._open_video_cut_editor)
+        self.preview_header_layout.insertWidget(4, self.cut_button)
         self.copy_command_button.hide()
         self.clear_command_button.hide()
         self._ui.verticalLayout_8.removeItem(self._ui.horizontalLayout_4)

@@ -206,6 +206,121 @@ class RunFlowMixin:
         self.visual_editor_button.setText(trs("◀ Close"))
         dlg.show()
 
+    def _open_video_cut_editor(self) -> None:
+        path = str(self.current_file_info.get("path", "") or "")
+        if not path:
+            QMessageBox.information(
+                self, trs("Video cut"), trs("Select a video file first.")
+            )
+            return
+        from app.domain import video_concat
+
+        if not video_concat.is_video_path(path):
+            QMessageBox.information(
+                self, trs("Video cut"), trs("Select a video file first.")
+            )
+            return
+        ffmpeg_bin = self._ffmpeg_bin or ""
+        if not ffmpeg_bin:
+            from app.services.ffmpeg.manager import find_binaries
+
+            ffmpeg_bin = find_binaries()[0] or ""
+        if not ffmpeg_bin:
+            QMessageBox.warning(
+                self, trs("Video cut"), trs("FFmpeg is not installed.")
+            )
+            return
+        try:
+            duration = float(
+                self.current_file_info.get("__duration_seconds", 0.0) or 0.0
+            )
+        except (TypeError, ValueError):
+            duration = 0.0
+        if duration <= 0.0:
+            QMessageBox.warning(
+                self,
+                trs("Video cut"),
+                trs("Could not read video duration."),
+            )
+            return
+        audio_raw = str(self.current_file_info.get("audio", "") or "").strip()
+        has_audio = bool(audio_raw) and "no audio" not in audio_raw.lower()
+        ext = Path(path).suffix.lstrip(".").lower() or normalized_output_format(
+            self.output_format_combo.currentText(), "mp4"
+        )
+        try:
+            default_output = compute_output_path_with_suffix(path, ext, "_cut")
+        except Exception:
+            default_output = str(Path(path).with_name(f"{Path(path).stem}_cut.{ext}"))
+
+        from app.gui_qt.dialogs.cut_dialog import CutDialog
+
+        dlg = CutDialog(
+            path,
+            ffmpeg_bin=ffmpeg_bin,
+            duration_seconds=duration,
+            has_audio=has_audio,
+            default_output_path=default_output,
+            parent=self,
+        )
+        if dlg.exec() == QDialog.DialogCode.Accepted:
+            request = dlg.export_request()
+            if request:
+                self._enqueue_video_cut(request)
+
+    def _enqueue_video_cut(self, request: dict) -> None:
+        from app.domain import video_cut
+        from app.gui_qt.main_window_parts import _ConversionQueueItem
+
+        input_path = str(request.get("input_path", "") or "")
+        output_path = str(request.get("output_path", "") or "").strip()
+        segments = list(request.get("segments", []) or [])
+        mode = str(request.get("mode", "fast") or "fast")
+        if not input_path or not output_path or not segments:
+            return
+        try:
+            if mode == "precise":
+                command = video_cut.build_precise_cut_command(
+                    input_path,
+                    segments,
+                    output_path,
+                    has_audio=bool(request.get("has_audio", True)),
+                )
+            else:
+                list_path = video_cut.write_cut_list_file(input_path, segments)
+                command = video_cut.build_fast_cut_command(list_path, output_path)
+            command = cmd_macros.ensure_overwrite_flag(command)
+        except Exception as exc:
+            QMessageBox.warning(self, trs("Video cut"), str(exc))
+            return
+
+        try:
+            duration = float(
+                request.get("duration_seconds", 0.0)
+                or video_cut.total_duration(segments)
+            )
+        except (TypeError, ValueError):
+            duration = video_cut.total_duration(segments)
+        label = Path(output_path).name
+        item = _ConversionQueueItem(
+            queue_id=self._queue_next_id,
+            label=label,
+            input_path=input_path,
+            output_path=output_path,
+            command=command,
+            duration_seconds=max(0.0, duration),
+        )
+        self._queue_next_id += 1
+        self._queue_items.append(item)
+        self._save_queue_state()
+        self._refresh_queue_view()
+        self._show_queue_tab()
+        self._set_status(
+            trs("Video cut added to queue: {var}").replace("{var}", label, 1),
+            3000,
+        )
+        self._start_queue()
+
     def _open_crop_editor(self) -> None:
         path = str(self.current_file_info.get("path", "") or "")
         if not path:

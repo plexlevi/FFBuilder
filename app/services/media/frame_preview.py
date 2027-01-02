@@ -21,6 +21,7 @@ def extract_preview_frame(
     ffmpeg_bin: str = "",
     *,
     duration_seconds: float = 0.0,
+    timestamp: float | None = None,
     timeout: int = 15,
 ) -> bytes:
     """Return PNG bytes for one frame of *input_path*.
@@ -32,7 +33,11 @@ def extract_preview_frame(
     if not path:
         raise RuntimeError("No input file.")
     ffmpeg = str(ffmpeg_bin or "").strip() or "ffmpeg"
-    timestamp = preview_timestamp(duration_seconds)
+    seek_time = (
+        preview_timestamp(duration_seconds)
+        if timestamp is None
+        else max(0.0, float(timestamp or 0.0))
+    )
 
     def _run(seek: float) -> subprocess.CompletedProcess:
         cmd = [ffmpeg, "-nostdin", "-hide_banner", "-loglevel", "error"]
@@ -55,8 +60,8 @@ def extract_preview_frame(
             timeout=timeout,
         )
 
-    attempts = [timestamp] if timestamp > 0 else [0.0]
-    if timestamp > 0:
+    attempts = [seek_time] if seek_time > 0 else [0.0]
+    if seek_time > 0:
         attempts.append(0.0)
     last_error = ""
     for seek in attempts:
@@ -70,3 +75,61 @@ def extract_preview_frame(
         stderr = (result.stderr or b"").decode("utf-8", errors="replace").strip()
         last_error = stderr.splitlines()[-1] if stderr else "ffmpeg failed to extract a frame"
     raise RuntimeError(last_error or "Could not extract a preview frame.")
+
+
+def extract_thumbnail_strip(
+    input_path: str,
+    ffmpeg_bin: str = "",
+    *,
+    duration_seconds: float = 0.0,
+    count: int = 10,
+    height: int = 72,
+    timeout: int = 25,
+) -> bytes:
+    """Return a horizontal PNG thumbnail strip for the timeline (or b"")."""
+    path = str(input_path or "").strip()
+    if not path:
+        return b""
+    try:
+        duration = float(duration_seconds or 0.0)
+    except (TypeError, ValueError):
+        duration = 0.0
+    if duration <= 0.0:
+        return b""
+    n = max(1, min(20, int(count or 10)))
+    fps = n / max(0.1, duration)
+    ffmpeg = str(ffmpeg_bin or "").strip() or "ffmpeg"
+    cmd = [
+        ffmpeg,
+        "-nostdin",
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-i",
+        path,
+        "-an",
+        "-sn",
+        "-dn",
+        "-vf",
+        f"fps={fps:.6f},scale=-2:{max(24, int(height))},tile={n}x1",
+        "-frames:v",
+        "1",
+        "-f",
+        "image2pipe",
+        "-vcodec",
+        "png",
+        "-",
+    ]
+    try:
+        result = subprocess.run(
+            cmd,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            check=False,
+            timeout=timeout,
+        )
+    except Exception:
+        return b""
+    if result.returncode == 0 and result.stdout:
+        return bytes(result.stdout)
+    return b""

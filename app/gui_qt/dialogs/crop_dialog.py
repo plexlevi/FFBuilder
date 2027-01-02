@@ -604,9 +604,15 @@ class _CropFrameWorker(QRunnable):
                 duration_seconds=self._duration_seconds,
             )
         except Exception as exc:
-            self.signals.failed.emit(str(exc))
+            try:
+                self.signals.failed.emit(str(exc))
+            except RuntimeError:
+                pass
             return
-        self.signals.loaded.emit(bytes(png))
+        try:
+            self.signals.loaded.emit(bytes(png))
+        except RuntimeError:
+            pass
 
 
 class CropDialog(QDialog):

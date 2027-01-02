@@ -82,6 +82,17 @@ The **Crop** button right next to **Visual editor...** opens an interactive crop
 - The **Output preview** panel shows live how the cropped video will look, together with the resulting `crop=w:h:x:y` filter string. Scroll the mouse wheel over it to zoom (up to 16×, anchored at the cursor), drag with the mouse to pan while zoomed, and double-click to reset zoom/pan.
 - **Add** inserts or replaces the crop in the command preview (prepends to an existing `-vf` chain, inserts before the output when there is no video filter, and replaces `-c:v copy` with the active `{codec}` so the crop can be rendered). **Cancel** closes without changing the command.
 
+### Simple video cutter
+
+The **Video cut** button right next to **Crop** opens a lightweight cutter for the selected video:
+
+- **Timeline** with thumbnail strip and playhead — click/drag to seek; the preview frame updates in the background.
+- **Split at playhead** cuts the segment under the playhead; **Segments** list lets you select, **Move up / Move down** (reorder the output sequence) or **Delete segment**.
+- Drag the selected segment's edges on the timeline, or type exact **Trim start / Trim end** seconds, to trim each segment individually.
+- **Fast copy (default):** uses the FFmpeg concat demuxer with `-c copy` (no re-encode, keyframe-accurate, fastest).
+- **Precise cut:** uses `trim`/`atrim` + `concat` filters and re-encodes with libx264/AAC (frame-accurate).
+- **Output file** and **Export** add the concatenated result to the queue and start it.
+
 ### Output and run
 
 - **Output** — output path with **Browse** and the container format selector (`mp4`, `mkv`, `mov`, `mp3`, `wav`, `jpg`, `png`, …). The format description appears next to it.
