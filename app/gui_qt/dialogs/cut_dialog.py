@@ -7,7 +7,15 @@ from __future__ import annotations
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QPointF, QRectF, QRunnable, Qt, QThreadPool, QTimer, Signal
-from PySide6.QtGui import QColor, QImage, QPainter, QPainterPath, QPen
+from PySide6.QtGui import (
+    QColor,
+    QImage,
+    QKeySequence,
+    QPainter,
+    QPainterPath,
+    QPen,
+    QShortcut,
+)
 from PySide6.QtWidgets import (
     QCheckBox,
     QDialog,
@@ -728,8 +736,17 @@ class CutDialog(QDialog):
         self._thumb_timer.setSingleShot(True)
         self._thumb_timer.setInterval(90)
         self._thumb_timer.timeout.connect(self._request_timeline_thumbnails)
+        self._shuttle_direction = 0
+        self._shuttle_rate = 1.0
+        self._shuttle_timer = QTimer(self)
+        self._shuttle_timer.setInterval(40)
+        self._shuttle_timer.timeout.connect(self._on_shuttle_tick)
+        self._last_deleted_segment: tuple[int, CutSegment] | None = None
+        self._restore_ready = False
+        self._shortcuts: list[QShortcut] = []
 
         self._build_shell_ui()
+        self._install_shortcuts()
         self._start_initial_load()
 
     @property
@@ -761,6 +778,7 @@ class CutDialog(QDialog):
         self._cancelled = True
         self._seek_timer.stop()
         self._thumb_timer.stop()
+        self._shuttle_timer.stop()
         super().done(result)
 
     # -- loading ------------------------------------------------------------
@@ -791,9 +809,9 @@ class CutDialog(QDialog):
         self._hint_label.setText(
             trs(
                 "Click or drag on the timeline to move the playhead. "
-                "Click a segment to select it, drag its edges to trim, "
-                "and use the toolbar to split or reorder. "
-                "Scroll to zoom the timeline; Shift+scroll or middle-drag to pan."
+                "Click a segment to select it, drag its edges to trim. "
+                "J/K/L: shuttle, B: split, X: delete/restore segment. "
+                "Scroll to zoom; Shift+scroll or middle-drag to pan."
             )
         )
         self._export_button.setEnabled(True)
@@ -932,6 +950,7 @@ class CutDialog(QDialog):
         self._split_button = QPushButton(trs("Split at playhead"), page)
         self._split_button.setObjectName("cutSplitButton")
         self._split_button.setAutoDefault(False)
+        self._split_button.setToolTip(trs("Split at playhead") + " (B)")
         self._split_button.clicked.connect(self._split_at_playhead)
         toolbar.addWidget(self._split_button)
 
@@ -954,6 +973,7 @@ class CutDialog(QDialog):
         self._delete_button = QPushButton(trs("Delete segment"), page)
         self._delete_button.setObjectName("cutDeleteButton")
         self._delete_button.setAutoDefault(False)
+        self._delete_button.setToolTip(trs("Delete segment") + " (X)")
         self._delete_button.clicked.connect(self._delete_selected_segment)
         toolbar.addWidget(self._delete_button)
 
@@ -1070,11 +1090,16 @@ class CutDialog(QDialog):
         self._split_button.setEnabled(bool(self._segments))
 
     def _update_playhead_label(self) -> None:
-        self._playhead_label.setText(
+        text = (
             trs("Playhead: {var} / {var}")
             .replace("{var}", format_timecode(self._playhead), 1)
             .replace("{var}", format_timecode(self._duration), 1)
         )
+        if self._shuttle_direction > 0:
+            text += f"   •   ▶ {self._shuttle_rate:g}×"
+        elif self._shuttle_direction < 0:
+            text += f"   •   ◀ {self._shuttle_rate:g}×"
+        self._playhead_label.setText(text)
 
     def _set_playhead(self, seconds: float, *, request_frame: bool = True) -> None:
         t = max(0.0, min(float(seconds), self._duration))
@@ -1087,15 +1112,22 @@ class CutDialog(QDialog):
             self._schedule_frame(t)
 
     # -- segment operations -------------------------------------------------
+    def _clear_restore_state(self) -> None:
+        self._restore_ready = False
+        self._last_deleted_segment = None
+
     def _on_timeline_segment_selected(self, idx: int) -> None:
         if idx < 0 or idx >= len(self._segments):
             return
+        self._clear_restore_state()
         self._selected = idx
         if hasattr(self, "_timeline"):
             self._timeline.set_selected(idx)
         self._update_toolbar()
 
     def _on_timeline_playhead(self, seconds: float) -> None:
+        self._shuttle_stop()
+        self._clear_restore_state()
         self._set_playhead(seconds, request_frame=True)
 
     def _on_timeline_segment_trimmed(
@@ -1103,6 +1135,7 @@ class CutDialog(QDialog):
     ) -> None:
         if idx < 0 or idx >= len(self._segments):
             return
+        self._clear_restore_state()
         self._segments = trim_segment(
             self._segments, idx, start, end, self._duration
         )
@@ -1110,6 +1143,8 @@ class CutDialog(QDialog):
         self._update_toolbar()
 
     def _split_at_playhead(self) -> None:
+        self._shuttle_stop()
+        self._clear_restore_state()
         new_segments, new_idx = split_at_source_time(
             self._segments, self._playhead, selected_index=self._selected
         )
@@ -1122,18 +1157,43 @@ class CutDialog(QDialog):
         self._hint_label.setText(
             trs(
                 "Click or drag on the timeline to move the playhead. "
-                "Click a segment to select it, drag its edges to trim, "
-                "and use the toolbar to split or reorder. "
-                "Scroll to zoom the timeline; Shift+scroll or middle-drag to pan."
+                "Click a segment to select it, drag its edges to trim. "
+                "J/K/L: shuttle, B: split, X: delete/restore segment. "
+                "Scroll to zoom; Shift+scroll or middle-drag to pan."
             )
         )
 
     def _delete_selected_segment(self) -> None:
         if len(self._segments) <= 1 or not (0 <= self._selected < len(self._segments)):
             return
-        self._segments = delete_segment(self._segments, self._selected)
-        new_idx = min(self._selected, len(self._segments) - 1)
+        self._shuttle_stop()
+        saved_index = self._selected
+        saved_segment = self._segments[saved_index]
+        self._segments = delete_segment(self._segments, saved_index)
+        self._last_deleted_segment = (
+            saved_index,
+            CutSegment(saved_segment.start, saved_segment.end),
+        )
+        self._restore_ready = True
+        new_idx = min(saved_index, len(self._segments) - 1)
         self._refresh_all(select_index=new_idx, move_playhead=False)
+
+    def _toggle_delete_restore_selected_segment(self) -> None:
+        if not self.has_frame or not hasattr(self, "_segments"):
+            return
+        if self._restore_ready and self._last_deleted_segment is not None:
+            idx, seg = self._last_deleted_segment
+            idx = max(0, min(int(idx), len(self._segments)))
+            self._segments = (
+                list(self._segments[:idx])
+                + [CutSegment(seg.start, seg.end)]
+                + list(self._segments[idx:])
+            )
+            self._last_deleted_segment = None
+            self._restore_ready = False
+            self._refresh_all(select_index=idx, move_playhead=False)
+            return
+        self._delete_selected_segment()
 
     def _move_selected(self, delta: int) -> None:
         if not (0 <= self._selected < len(self._segments)):
@@ -1141,9 +1201,79 @@ class CutDialog(QDialog):
         target = self._selected + int(delta)
         if target < 0 or target >= len(self._segments):
             return
+        self._clear_restore_state()
         self._segments = move_segment(self._segments, self._selected, delta)
         self._selected = target
         self._refresh_all(select_index=target, move_playhead=False)
+
+    # -- keyboard shortcuts / shuttle -------------------------------------
+    def _install_shortcuts(self) -> None:
+        shortcuts = (
+            ("J", self._shuttle_reverse),
+            ("K", self._shuttle_stop),
+            ("L", self._shuttle_forward),
+            ("B", self._shortcut_split),
+            ("X", self._toggle_delete_restore_selected_segment),
+        )
+        for key, callback in shortcuts:
+            shortcut = QShortcut(QKeySequence(key), self)
+            shortcut.setContext(Qt.ShortcutContext.WindowShortcut)
+            shortcut.activated.connect(callback)
+            self._shortcuts.append(shortcut)
+
+    def _shortcut_split(self) -> None:
+        if not self.has_frame or not hasattr(self, "_timeline"):
+            return
+        self._split_at_playhead()
+
+    def _shuttle_forward(self) -> None:
+        if not self.has_frame or not hasattr(self, "_timeline"):
+            return
+        self._clear_restore_state()
+        if self._shuttle_direction != 1:
+            self._shuttle_direction = 1
+            self._shuttle_rate = 1.0
+        else:
+            self._shuttle_rate = min(8.0, self._shuttle_rate * 2.0)
+        if not self._shuttle_timer.isActive():
+            self._shuttle_timer.start()
+        self._update_playhead_label()
+
+    def _shuttle_reverse(self) -> None:
+        if not self.has_frame or not hasattr(self, "_timeline"):
+            return
+        self._clear_restore_state()
+        if self._shuttle_direction != -1:
+            self._shuttle_direction = -1
+            self._shuttle_rate = 1.0
+        else:
+            self._shuttle_rate = min(8.0, self._shuttle_rate * 2.0)
+        if not self._shuttle_timer.isActive():
+            self._shuttle_timer.start()
+        self._update_playhead_label()
+
+    def _shuttle_stop(self) -> None:
+        if self._shuttle_direction != 0 or self._shuttle_timer.isActive():
+            self._shuttle_direction = 0
+            self._shuttle_rate = 1.0
+            self._shuttle_timer.stop()
+            if hasattr(self, "_playhead_label"):
+                self._update_playhead_label()
+
+    def _on_shuttle_tick(self) -> None:
+        if self._cancelled or self._shuttle_direction == 0 or not self.has_frame:
+            self._shuttle_stop()
+            return
+        step = (
+            self._shuttle_direction
+            * self._shuttle_rate
+            * (self._shuttle_timer.interval() / 1000.0)
+        )
+        target = max(0.0, min(self._duration, self._playhead + step))
+        if abs(target - self._playhead) < 1e-9:
+            self._shuttle_stop()
+            return
+        self._set_playhead(target, request_frame=True)
 
     def _on_export_clicked(self) -> None:
         if not self._segments:
