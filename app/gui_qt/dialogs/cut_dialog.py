@@ -1200,12 +1200,27 @@ class CutDialog(QDialog):
             text += f"   •   ◀ {self._shuttle_rate:g}×"
         self._playhead_label.setText(text)
 
+    def _sync_selected_segment_to_playhead(self) -> None:
+        if not self._segments:
+            return
+        idx = find_segment_at_time(
+            self._segments, self._playhead, selected_index=self._selected
+        )
+        if idx is None or idx == self._selected:
+            return
+        self._selected = idx
+        if hasattr(self, "_timeline"):
+            self._timeline.set_selected(idx)
+        if hasattr(self, "_up_button"):
+            self._update_toolbar()
+
     def _set_playhead(self, seconds: float, *, request_frame: bool = True) -> None:
         t = max(0.0, min(float(seconds), self._duration))
         self._playhead = t
         if hasattr(self, "_timeline"):
             self._timeline.set_playhead(t)
             self._timeline.follow_playhead(page=True, emit=True)
+        self._sync_selected_segment_to_playhead()
         if hasattr(self, "_playhead_label"):
             self._update_playhead_label()
         if hasattr(self, "_timeline_scroll"):
