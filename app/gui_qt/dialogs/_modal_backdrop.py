@@ -286,7 +286,10 @@ def exec_with_backdrop(dialog: QDialog) -> int:
         backdrop._dialog = dialog
         backdrop._refit_dialog()
         dialog.raise_()
+        dialog.setFocus(Qt.FocusReason.ActiveWindowFocusReason)
         backdrop.fade_in()
+    else:
+        dialog.setFocus(Qt.FocusReason.ActiveWindowFocusReason)
 
     loop.exec()
 

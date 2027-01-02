@@ -262,6 +262,12 @@ class RunFlowMixin:
 
         from app.gui_qt.dialogs.cut_dialog import CutDialog
 
+        existing = getattr(self, "_cut_dialog", None)
+        if existing is not None and existing.isVisible():
+            existing.raise_()
+            existing.setFocus(Qt.FocusReason.ActiveWindowFocusReason)
+            return
+
         dlg = CutDialog(
             path,
             ffmpeg_bin=ffmpeg_bin,
@@ -270,7 +276,12 @@ class RunFlowMixin:
             fps=fps,
             parent=self,
         )
-        if dlg.exec() == QDialog.DialogCode.Accepted:
+        self._cut_dialog = dlg
+        try:
+            accepted = dlg.exec() == QDialog.DialogCode.Accepted
+        finally:
+            self._cut_dialog = None
+        if accepted:
             request = dlg.export_request()
             if request:
                 self._apply_video_cut_request(request)
