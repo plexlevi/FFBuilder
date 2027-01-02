@@ -111,8 +111,7 @@ class CutTimelineWidget(QWidget):
         self._segments: list[CutSegment] = []
         self._selected = -1
         self._playhead = 0.0
-        self._thumbs: dict[int, tuple[float, QImage]] = {}
-        self._thumb_buckets = 24
+        self._thumbs: list[tuple[float, QImage]] = []
         self._zoom = 1.0
         self._view_start = 0.0
         self._min_zoom = 1.0
@@ -177,18 +176,79 @@ class CutTimelineWidget(QWidget):
         if image is None or image.isNull():
             return
         t = max(0.0, min(float(timestamp or 0.0), self._duration))
-        bucket = int(round((t / self._duration) * self._thumb_buckets))
-        if bucket in self._thumbs:
-            return
-        self._thumbs[bucket] = (t, image)
+        if image.height() > 96:
+            image = image.scaledToHeight(96, Qt.TransformationMode.SmoothTransformation)
+        for idx, (cached_t, _img) in enumerate(self._thumbs):
+            if abs(cached_t - t) < 0.02:
+                self._thumbs[idx] = (t, image)
+                self.update()
+                return
+        self._thumbs.append((t, image))
+        self._thumbs.sort(key=lambda pair: pair[0])
+        if len(self._thumbs) > 240:
+            # Keep a bounded cache, dropping entries farthest from the view.
+            mid = self._view_start + self.visible_duration() / 2.0
+            self._thumbs.sort(key=lambda pair: abs(pair[0] - mid))
+            self._thumbs = self._thumbs[:240]
+            self._thumbs.sort(key=lambda pair: pair[0])
         self.update()
+
+    def _tile_width(self) -> float:
+        track = self._track_rect()
+        return max(90.0, track.height() * 1.55)
+
+    def _tile_step_time(self) -> float:
+        track = self._track_rect()
+        if track.width() <= 0:
+            return self._duration
+        return self.visible_duration() * self._tile_width() / track.width()
+
+    def _tile_sample_times(self) -> list[float]:
+        track = self._track_rect()
+        if track.width() <= 0:
+            return []
+        tile_w = self._tile_width()
+        vis = self.visible_duration()
+        times: list[float] = []
+        x = 0.0
+        while x < track.width() - 1e-6:
+            times.append(self._view_start + (x / track.width()) * vis)
+            x += tile_w
+        return times
+
+    def _nearest_thumbnail(
+        self, timestamp: float, tolerance: float
+    ) -> QImage | None:
+        best: QImage | None = None
+        best_diff = tolerance
+        for cached_t, image in self._thumbs:
+            diff = abs(cached_t - timestamp)
+            if diff <= best_diff:
+                best_diff = diff
+                best = image
+        return best
+
+    def missing_thumbnail_times(
+        self, exclude: list[float] | None = None
+    ) -> list[float]:
+        step = self._tile_step_time()
+        tolerance = max(0.005, step * 0.35)
+        excluded = list(exclude or [])
+        missing: list[float] = []
+        for t in self._tile_sample_times():
+            if any(abs(t - ct) <= tolerance for ct, _ in self._thumbs):
+                continue
+            if any(abs(t - et) <= tolerance for et in excluded):
+                continue
+            missing.append(t)
+        return missing
 
     # -- coordinate helpers -------------------------------------------------
     def _track_rect(self) -> QRectF:
-        left = 14.0
-        right = 14.0
-        top = 10.0
-        bottom = 24.0
+        left = 34.0
+        right = 12.0
+        top = 26.0
+        bottom = 8.0
         return QRectF(
             left,
             top,
@@ -229,51 +289,60 @@ class CutTimelineWidget(QWidget):
             painter.save()
             painter.setClipPath(clip)
             painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
-            items = sorted(self._thumbs.values(), key=lambda pair: pair[0])
-            count = len(items)
-            for i, (thumb_time, thumb_img) in enumerate(items):
-                left_time = (
-                    0.0
-                    if i == 0
-                    else (items[i - 1][0] + thumb_time) / 2.0
+            tile_w = self._tile_width()
+            step = self._tile_step_time()
+            tolerance = max(0.005, step * 0.35)
+            vis = self.visible_duration()
+            x = track.left()
+            while x < track.right() - 1e-6:
+                tile_right = min(track.right(), x + tile_w)
+                width = max(1.0, tile_right - x)
+                sample_t = self._view_start + ((x - track.left()) / track.width()) * vis
+                image = self._nearest_thumbnail(sample_t, tolerance)
+                dest = QRectF(x, track.top(), width, track.height())
+                if image is not None and not image.isNull():
+                    dest_aspect = dest.width() / max(1.0, dest.height())
+                    sw = float(max(1, image.width()))
+                    sh = float(max(1, image.height()))
+                    sx = 0.0
+                    sy = 0.0
+                    src_aspect = sw / max(1.0, sh)
+                    if src_aspect > dest_aspect:
+                        new_sw = sh * dest_aspect
+                        sx = (sw - new_sw) / 2.0
+                        sw = new_sw
+                    elif src_aspect < dest_aspect:
+                        new_sh = sw / dest_aspect
+                        sy = (sh - new_sh) / 2.0
+                        sh = new_sh
+                    painter.drawImage(dest, image, QRectF(sx, sy, sw, sh))
+                else:
+                    painter.fillRect(dest, QColor(40, 43, 51))
+                painter.setPen(QPen(QColor(255, 255, 255, 22), 1))
+                painter.drawLine(
+                    QPointF(tile_right, track.top()),
+                    QPointF(tile_right, track.bottom()),
                 )
-                right_time = (
-                    self._duration
-                    if i == count - 1
-                    else (thumb_time + items[i + 1][0]) / 2.0
-                )
-                x1 = self._x_for_time(left_time)
-                x2 = self._x_for_time(right_time)
-                if x2 < track.left() - 2.0 or x1 > track.right() + 2.0:
-                    continue
-                dest = QRectF(
-                    x1,
-                    track.top(),
-                    max(1.0, x2 - x1),
-                    track.height(),
-                )
-                dest_aspect = dest.width() / max(1.0, dest.height())
-                sw = float(max(1, thumb_img.width()))
-                sh = float(max(1, thumb_img.height()))
-                sx = 0.0
-                sy = 0.0
-                src_aspect = sw / max(1.0, sh)
-                if src_aspect > dest_aspect:
-                    new_sw = sh * dest_aspect
-                    sx = (sw - new_sw) / 2.0
-                    sw = new_sw
-                elif src_aspect < dest_aspect:
-                    new_sh = sw / dest_aspect
-                    sy = (sh - new_sh) / 2.0
-                    sh = new_sh
-                painter.drawImage(dest, thumb_img, QRectF(sx, sy, sw, sh))
-            painter.fillRect(track, QColor(0, 0, 0, 55))
+                x += tile_w
+            painter.fillRect(track, QColor(0, 0, 0, 35))
             painter.restore()
 
-        # Time ruler.
-        painter.setPen(QColor(210, 215, 225, 150))
+        # Track header label.
+        head_font = painter.font()
+        head_font.setPointSize(8)
+        head_font.setBold(True)
+        painter.setFont(head_font)
+        painter.setPen(QColor(200, 205, 215, 150))
+        painter.drawText(
+            QRectF(0.0, track.top(), 28.0, track.height()),
+            Qt.AlignmentFlag.AlignCenter,
+            "V1",
+        )
+
+        # Time ruler (top, editor-style).
         font = painter.font()
         font.setPointSize(9)
+        font.setBold(False)
         painter.setFont(font)
         tick_count = 8
         visible = self.visible_duration()
@@ -282,12 +351,14 @@ class CutTimelineWidget(QWidget):
             x = self._x_for_time(t)
             painter.setPen(QPen(QColor(255, 255, 255, 35), 1))
             painter.drawLine(QPointF(x, track.top()), QPointF(x, track.bottom()))
-            painter.setPen(QColor(200, 205, 215, 170))
+            painter.setPen(QPen(QColor(200, 205, 215, 110), 1))
+            painter.drawLine(QPointF(x, 20.0), QPointF(x, track.top()))
+            painter.setPen(QColor(205, 210, 220, 185))
             label = self._ruler_label(t)
             metrics = painter.fontMetrics()
             tw = metrics.horizontalAdvance(label)
             lx = min(max(track.left(), x - tw / 2.0), track.right() - tw)
-            painter.drawText(QPointF(lx, self.height() - 7.0), label)
+            painter.drawText(QPointF(lx, 15.0), label)
 
         accent = _accent_color()
         painter.save()
@@ -338,34 +409,22 @@ class CutTimelineWidget(QWidget):
                 )
                 painter.restore()
 
-        # Playhead.
+        painter.restore()
+
+        # Playhead (line through ruler + track, handle in the ruler).
         px = self._x_for_time(self._playhead)
         if track.left() - 8.0 <= px <= track.right() + 8.0:
             painter.setPen(QPen(QColor(255, 255, 255, 235), 2))
-            painter.drawLine(QPointF(px, track.top() - 2.0), QPointF(px, track.bottom() + 2.0))
+            painter.drawLine(QPointF(px, 6.0), QPointF(px, track.bottom() + 2.0))
             painter.setBrush(QColor(255, 255, 255, 235))
             painter.setPen(Qt.PenStyle.NoPen)
             painter.drawPolygon(
                 [
-                    QPointF(px - 5.0, track.top() - 8.0),
-                    QPointF(px + 5.0, track.top() - 8.0),
-                    QPointF(px, track.top() - 1.0),
+                    QPointF(px - 5.0, 2.0),
+                    QPointF(px + 5.0, 2.0),
+                    QPointF(px, 10.0),
                 ]
             )
-        painter.restore()
-
-        if self._zoom > 1.01:
-            badge_text = f"{self._zoom:.1f}×"
-            bfont = painter.font()
-            bfont.setPointSize(9)
-            bfont.setBold(True)
-            painter.setFont(bfont)
-            metrics = painter.fontMetrics()
-            bw = metrics.horizontalAdvance(badge_text) + 14.0
-            badge = QRectF(track.right() - bw - 4.0, track.top() + 4.0, bw, 20.0)
-            painter.fillRect(badge, QColor(0, 0, 0, 165))
-            painter.setPen(QColor(255, 255, 255, 235))
-            painter.drawText(badge, Qt.AlignmentFlag.AlignCenter, badge_text)
 
     @staticmethod
     def _ruler_label(seconds: float) -> str:
@@ -381,6 +440,11 @@ class CutTimelineWidget(QWidget):
         if value >= 10:
             return f"{int(round(value))}s"
         return f"{value:.1f}s"
+
+    def resizeEvent(self, event) -> None:  # noqa: N802
+        super().resizeEvent(event)
+        self.update()
+        self.view_changed.emit()
 
     # -- interaction --------------------------------------------------------
     def _selected_handles(self) -> tuple[float, float] | None:
@@ -533,19 +597,8 @@ class _CutLoadWorker(QRunnable):
             except RuntimeError:
                 pass
             return
-        thumbs: list[tuple[float, bytes]] = []
-        for fraction in (0.25, 0.50, 0.75):
-            timestamp = max(0.0, self._duration * fraction)
-            data = extract_thumbnail_at(
-                self._path,
-                self._ffmpeg_bin,
-                timestamp=timestamp,
-                height=72,
-            )
-            if data:
-                thumbs.append((timestamp, bytes(data)))
         try:
-            self.signals.loaded.emit(bytes(frame), thumbs)
+            self.signals.loaded.emit(bytes(frame), [])
         except RuntimeError:
             pass
 
@@ -584,6 +637,42 @@ class _CutFrameWorker(QRunnable):
             return
         try:
             self.signals.loaded.emit(self._request_id, bytes(png))
+        except RuntimeError:
+            pass
+
+
+class _CutThumbBatchWorkerSignals(QObject):
+    thumb = Signal(float, bytes)
+    done = Signal()
+
+
+class _CutThumbBatchWorker(QRunnable):
+    """Generate visible-window timeline thumbnails with fast seeks."""
+
+    def __init__(
+        self, path: str, ffmpeg_bin: str, timestamps: list[float]
+    ) -> None:
+        super().__init__()
+        self._path = path
+        self._ffmpeg_bin = ffmpeg_bin
+        self._timestamps = [float(t) for t in timestamps]
+        self.signals = _CutThumbBatchWorkerSignals()
+
+    def run(self) -> None:
+        for timestamp in self._timestamps:
+            data = extract_thumbnail_at(
+                self._path,
+                self._ffmpeg_bin,
+                timestamp=timestamp,
+                height=72,
+            )
+            if data:
+                try:
+                    self.signals.thumb.emit(float(timestamp), bytes(data))
+                except RuntimeError:
+                    return
+        try:
+            self.signals.done.emit()
         except RuntimeError:
             pass
 
@@ -628,6 +717,13 @@ class CutDialog(QDialog):
         self._seek_timer.setSingleShot(True)
         self._seek_timer.setInterval(120)
         self._seek_timer.timeout.connect(self._request_frame_at_wanted)
+        self._thumb_worker: _CutThumbBatchWorker | None = None
+        self._thumb_worker_running = False
+        self._thumb_attempted: list[float] = []
+        self._thumb_timer = QTimer(self)
+        self._thumb_timer.setSingleShot(True)
+        self._thumb_timer.setInterval(90)
+        self._thumb_timer.timeout.connect(self._request_timeline_thumbnails)
 
         self._build_shell_ui()
         self._start_initial_load()
@@ -660,6 +756,7 @@ class CutDialog(QDialog):
     def done(self, result: int) -> None:
         self._cancelled = True
         self._seek_timer.stop()
+        self._thumb_timer.stop()
         super().done(result)
 
     # -- loading ------------------------------------------------------------
@@ -698,17 +795,10 @@ class CutDialog(QDialog):
         self._export_button.setEnabled(True)
         if hasattr(self, "_timeline"):
             self._timeline.add_thumbnail(0.0, self._image)
-            for entry in self._initial_thumbs:
-                try:
-                    thumb_time, thumb_bytes = entry
-                    thumb_img = QImage.fromData(bytes(thumb_bytes), "PNG")
-                    if not thumb_img.isNull():
-                        self._timeline.add_thumbnail(float(thumb_time), thumb_img)
-                except Exception:
-                    continue
         self._refresh_all(select_index=0, move_playhead=False)
         self._set_playhead(0.0, request_frame=False)
         self._preview_widget.set_image(self._image)
+        self._thumb_timer.start(20)
 
     def _on_initial_failed(self, message: str) -> None:
         if self._cancelled:
@@ -819,7 +909,7 @@ class CutDialog(QDialog):
         self._timeline.playhead_changed.connect(self._on_timeline_playhead)
         self._timeline.segment_selected.connect(self._on_timeline_segment_selected)
         self._timeline.segment_trimmed.connect(self._on_timeline_segment_trimmed)
-        self._timeline.view_changed.connect(self._update_timeline_scrollbar)
+        self._timeline.view_changed.connect(self._on_timeline_view_changed)
         page_layout.addWidget(self._timeline)
         self._timeline_scroll = QScrollBar(Qt.Orientation.Horizontal, page)
         self._timeline_scroll.setObjectName("cutTimelineScroll")
@@ -876,6 +966,52 @@ class CutDialog(QDialog):
         page_layout.addLayout(toolbar)
         self._update_timeline_scrollbar()
         return page
+
+    def _on_timeline_view_changed(self) -> None:
+        self._update_timeline_scrollbar()
+        if hasattr(self, "_thumb_timer"):
+            self._thumb_timer.start()
+
+    def _request_timeline_thumbnails(self) -> None:
+        if self._cancelled or not hasattr(self, "_timeline"):
+            return
+        missing = self._timeline.missing_thumbnail_times(
+            exclude=self._thumb_attempted
+        )
+        if not missing:
+            return
+        if self._thumb_worker_running:
+            return
+        batch = missing[:10]
+        if not batch:
+            return
+        self._thumb_attempted.extend(batch)
+        if len(self._thumb_attempted) > 400:
+            self._thumb_attempted = self._thumb_attempted[-400:]
+        self._thumb_worker_running = True
+        worker = _CutThumbBatchWorker(
+            self._input_path, self._ffmpeg_bin, batch
+        )
+        worker.signals.thumb.connect(self._on_timeline_thumb_ready)
+        worker.signals.done.connect(self._on_timeline_thumb_batch_done)
+        self._thumb_worker = worker
+        QThreadPool.globalInstance().start(worker)
+
+    def _on_timeline_thumb_ready(self, timestamp: float, png: bytes) -> None:
+        if self._cancelled:
+            return
+        image = QImage.fromData(bytes(png), "PNG")
+        if image.isNull() or not hasattr(self, "_timeline"):
+            return
+        self._timeline.add_thumbnail(float(timestamp), image)
+
+    def _on_timeline_thumb_batch_done(self) -> None:
+        self._thumb_worker_running = False
+        self._thumb_worker = None
+        if self._cancelled:
+            return
+        if hasattr(self, "_thumb_timer"):
+            self._thumb_timer.start(10)
 
     def _update_timeline_scrollbar(self) -> None:
         if not hasattr(self, "_timeline_scroll") or not hasattr(self, "_timeline"):
