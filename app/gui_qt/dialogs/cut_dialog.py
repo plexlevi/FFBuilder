@@ -589,6 +589,8 @@ class _CutLoadWorker(QRunnable):
                 self._path,
                 self._ffmpeg_bin,
                 timestamp=0.0,
+                scale_width=1280,
+                image_format="mjpeg",
                 timeout=15,
             )
         except Exception as exc:
@@ -627,6 +629,8 @@ class _CutFrameWorker(QRunnable):
                 self._path,
                 self._ffmpeg_bin,
                 timestamp=self._timestamp,
+                scale_width=1280,
+                image_format="mjpeg",
                 timeout=12,
             )
         except Exception as exc:
@@ -771,7 +775,7 @@ class CutDialog(QDialog):
         if self._cancelled:
             return
         self._load_worker = None
-        image = QImage.fromData(bytes(frame_png), "PNG")
+        image = QImage.fromData(bytes(frame_png))
         if image.isNull():
             self._on_initial_failed(trs("Could not load the preview frame."))
             return
@@ -1157,7 +1161,14 @@ class CutDialog(QDialog):
     # -- async preview frame ------------------------------------------------
     def _schedule_frame(self, seconds: float) -> None:
         self._wanted_time = max(0.0, min(float(seconds), self._duration))
-        self._seek_timer.start()
+        if self._cancelled or not self.has_frame:
+            return
+        if self._frame_worker_running:
+            # Keep only the latest scrubbed time; it starts as soon as the
+            # current FFmpeg extraction finishes (no waiting for mouse-up).
+            self._pending_frame_time = self._wanted_time
+            return
+        self._start_frame_worker(self._wanted_time)
 
     def _request_frame_at_wanted(self) -> None:
         if self._cancelled or not self.has_frame:
@@ -1191,7 +1202,7 @@ class CutDialog(QDialog):
         self._frame_worker = None
         frame_time = self._frame_times.pop(request_id, self._wanted_time)
         if request_id == self._frame_request_id:
-            image = QImage.fromData(bytes(png), "PNG")
+            image = QImage.fromData(bytes(png))
             if not image.isNull() and hasattr(self, "_preview_widget"):
                 self._preview_widget.set_image(image)
                 if hasattr(self, "_timeline"):
@@ -1206,13 +1217,10 @@ class CutDialog(QDialog):
         self._continue_pending_frame()
 
     def _continue_pending_frame(self) -> None:
-        if self._cancelled:
+        if self._cancelled or not self.has_frame:
             return
-        pending = self._pending_frame_time
         self._pending_frame_time = None
         target = self._wanted_time
-        if pending is None and abs(target - self._last_requested_time) < 0.02:
-            return
         if abs(target - self._last_requested_time) < 0.02:
             return
         self._start_frame_worker(target)

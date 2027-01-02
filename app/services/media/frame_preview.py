@@ -22,9 +22,11 @@ def extract_preview_frame(
     *,
     duration_seconds: float = 0.0,
     timestamp: float | None = None,
+    scale_width: int = 0,
+    image_format: str = "png",
     timeout: int = 15,
 ) -> bytes:
-    """Return PNG bytes for one frame of *input_path*.
+    """Return image bytes for one frame of *input_path*.
 
     FFmpeg autorotation is applied by default, so the returned frame matches
     the coordinate space of the user's `-vf crop=...` filter.
@@ -48,10 +50,14 @@ def extract_preview_frame(
             "-map", "0:v:0",
             "-an", "-sn", "-dn",
             "-frames:v", "1",
-            "-f", "image2pipe",
-            "-vcodec", "png",
-            "-",
         ]
+        if scale_width and int(scale_width) > 0:
+            cmd += ["-vf", f"scale='min({int(scale_width)},iw)':-2"]
+        fmt = str(image_format or "png").lower()
+        if fmt in ("jpg", "jpeg", "mjpeg"):
+            cmd += ["-f", "image2pipe", "-vcodec", "mjpeg", "-q:v", "3", "-"]
+        else:
+            cmd += ["-f", "image2pipe", "-vcodec", "png", "-"]
         return subprocess.run(
             cmd,
             stdout=subprocess.PIPE,
