@@ -180,7 +180,19 @@ class ModalBackdrop(QWidget):
 
     def mousePressEvent(self, event) -> None:
         if event.button() == Qt.MouseButton.LeftButton:
+            # Clicks inside the hosted dialog must never dismiss it, even when
+            # a child widget ignores the event and Qt propagates it up to the
+            # backdrop. Only clicks on the dimmed area around the dialog close.
+            if self._dialog is not None:
+                try:
+                    local = self.mapFromGlobal(event.globalPosition().toPoint())
+                    if self._dialog.geometry().contains(local):
+                        event.accept()
+                        return
+                except Exception:
+                    pass
             self.dismissed.emit()
+            event.accept()
 
     def eventFilter(self, watched, event) -> bool:
         if event.type() == QEvent.Type.Resize and watched is self.parent():
