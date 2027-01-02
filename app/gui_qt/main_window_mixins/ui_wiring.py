@@ -230,6 +230,16 @@ class UiWiringMixin:
         self.templates_details_splitter = self._w(QSplitter, "templatesDetailsSplitter")
         self.templates_list = self._w(QListWidget, "templatesListWidget")
         self.template_desc_label = self._w(QLabel, "templateDescriptionLabel")
+        self.template_desc_label.setSizePolicy(
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed
+        )
+        self.template_desc_label.setAlignment(
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop
+        )
+        desc_line_height = max(
+            1, self.template_desc_label.fontMetrics().lineSpacing()
+        )
+        self.template_desc_label.setFixedHeight(desc_line_height * 5 + 6)
         self.template_command_label = QLabel(trs("Command"), self._ui.templateDetailsGroupBox)
         self.template_command_label.setObjectName("templateCommandLabel")
         self.template_command_label.setProperty("_i18n_text", "Command")
@@ -238,14 +248,17 @@ class UiWiringMixin:
         self.template_command_preview.setObjectName("templateCommandPreview")
         self.template_command_preview.setReadOnly(True)
         self.template_command_preview.setLineWrapMode(QPlainTextEdit.LineWrapMode.WidgetWidth)
-        self.template_command_preview.setMaximumHeight(150)
+        self.template_command_preview.setSizePolicy(
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding
+        )
+        self.template_command_preview.setMinimumHeight(60)
         self.template_command_preview.setPlaceholderText(
             trs("Select a preset to see its command.")
         )
         self.template_command_preview.setProperty(
             "_i18n_placeholder", "Select a preset to see its command."
         )
-        self._ui.verticalLayout_6.addWidget(self.template_command_preview)
+        self._ui.verticalLayout_6.addWidget(self.template_command_preview, 1)
         self.new_template_button = self._w(QPushButton, "newTemplateButton")
 
         self.cat_template_splitter = self._w(QSplitter, "catTemplateSplitter")
