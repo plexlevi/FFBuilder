@@ -1112,8 +1112,8 @@ class CutDialog(QDialog):
     @staticmethod
     def _default_hint_text() -> str:
         return trs(
-            "Vágás a lejátszásfejnél · Szegmens mozgatása fel/le · "
-            "Szegmens törlése/visszaállítása · Pontos vágás · Alkalmaz"
+            "J: back · K: stop · L: play · K+L / K+J: one frame · "
+            "B: split · X: delete/restore"
         )
 
     # -- editor page --------------------------------------------------------
