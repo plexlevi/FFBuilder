@@ -124,21 +124,22 @@ class CutTimelineWidget(QWidget):
         self._playhead = 0.0
         self._thumbs: list[tuple[float, QImage]] = []
         self._zoom = 1.0
-        self._view_start = 0.0
         self._min_zoom = 1.0
         self._max_zoom = 64.0
         self._drag_mode: str | None = None
         self._trim_index = -1
         self._panning = False
         self._pan_start_x = 0.0
-        self._pan_start_view = 0.0
+        self._pan_start_playhead = 0.0
+        self._scrub_start_x = 0.0
+        self._scrub_start_playhead = 0.0
         self.setMinimumHeight(142)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.setToolTip(
             trs(
-                "Click or drag on the timeline to move the playhead. "
-                "Drag the selected segment edges to trim. "
-                "Scroll to zoom; Shift+scroll or middle-drag to pan."
+                "The playhead stays centered. Click or drag to scrub; "
+                "drag the selected segment edges to trim. "
+                "Scroll or pinch to zoom; Shift+scroll, middle-drag or scrollbar to scrub."
             )
         )
 
@@ -146,28 +147,29 @@ class CutTimelineWidget(QWidget):
     def zoom(self) -> float:
         return self._zoom
 
+    @property
+    def playhead(self) -> float:
+        return self._playhead
+
     def visible_duration(self) -> float:
         return self._duration / max(1.0, self._zoom)
 
     def view_start(self) -> float:
-        return self._view_start
+        # Fixed center playhead: the visible range is always centered on it.
+        return self._playhead - self.visible_duration() / 2.0
 
-    def _clamp_view_start(self, value: float) -> float:
-        max_start = max(0.0, self._duration - self.visible_duration())
-        return max(0.0, min(float(value), max_start))
-
-    def set_view_start(self, seconds: float, *, emit: bool = True) -> None:
-        clamped = self._clamp_view_start(seconds)
-        if abs(clamped - self._view_start) < 1e-9:
+    def _apply_zoom_factor(self, factor: float) -> None:
+        new_zoom = max(
+            self._min_zoom, min(self._max_zoom, self._zoom * float(factor))
+        )
+        if abs(new_zoom - self._zoom) < 1e-6:
             return
-        self._view_start = clamped
+        self._zoom = new_zoom
         self.update()
-        if emit:
-            self.view_changed.emit()
+        self.view_changed.emit()
 
     def reset_view(self) -> None:
         self._zoom = 1.0
-        self._view_start = 0.0
         self.update()
         self.view_changed.emit()
 
@@ -198,7 +200,7 @@ class CutTimelineWidget(QWidget):
         self._thumbs.sort(key=lambda pair: pair[0])
         if len(self._thumbs) > 240:
             # Keep a bounded cache, dropping entries farthest from the view.
-            mid = self._view_start + self.visible_duration() / 2.0
+            mid = self._playhead
             self._thumbs.sort(key=lambda pair: abs(pair[0] - mid))
             self._thumbs = self._thumbs[:240]
             self._thumbs.sort(key=lambda pair: pair[0])
@@ -220,10 +222,13 @@ class CutTimelineWidget(QWidget):
             return []
         tile_w = self._tile_width()
         vis = self.visible_duration()
+        start = self.view_start()
         times: list[float] = []
         x = 0.0
         while x < track.width() - 1e-6:
-            times.append(self._view_start + (x / track.width()) * vis)
+            t = start + (x / track.width()) * vis
+            if 0.0 <= t <= self._duration:
+                times.append(t)
             x += tile_w
         return times
 
@@ -271,17 +276,18 @@ class CutTimelineWidget(QWidget):
         track = self._track_rect()
         t = max(0.0, min(float(seconds), self._duration))
         vis = max(1e-9, self.visible_duration())
-        return track.left() + ((t - self._view_start) / vis) * track.width()
+        center = track.left() + track.width() / 2.0
+        return center + ((t - self._playhead) / vis) * track.width()
 
     def _time_for_x(self, x: float) -> float:
         track = self._track_rect()
         if track.width() <= 0:
-            return self._view_start
-        ratio = (float(x) - track.left()) / track.width()
-        ratio = max(0.0, min(1.0, ratio))
+            return self._playhead
+        center = track.left() + track.width() / 2.0
+        offset = (float(x) - center) / track.width()
         return max(
             0.0,
-            min(self._duration, self._view_start + ratio * self.visible_duration()),
+            min(self._duration, self._playhead + offset * self.visible_duration()),
         )
 
     # -- painting -----------------------------------------------------------
@@ -304,12 +310,17 @@ class CutTimelineWidget(QWidget):
             step = self._tile_step_time()
             tolerance = max(0.005, step * 0.35)
             vis = self.visible_duration()
+            start = self.view_start()
             x = track.left()
             while x < track.right() - 1e-6:
                 tile_right = min(track.right(), x + tile_w)
                 width = max(1.0, tile_right - x)
-                sample_t = self._view_start + ((x - track.left()) / track.width()) * vis
-                image = self._nearest_thumbnail(sample_t, tolerance)
+                sample_t = start + ((x - track.left()) / track.width()) * vis
+                image = (
+                    self._nearest_thumbnail(sample_t, tolerance)
+                    if 0.0 <= sample_t <= self._duration
+                    else None
+                )
                 dest = QRectF(x, track.top(), width, track.height())
                 if image is not None and not image.isNull():
                     dest_aspect = dest.width() / max(1.0, dest.height())
@@ -357,8 +368,12 @@ class CutTimelineWidget(QWidget):
         painter.setFont(font)
         tick_count = 8
         visible = self.visible_duration()
+        start = self.view_start()
         for i in range(tick_count + 1):
-            t = self._view_start + visible * i / tick_count
+            t = start + visible * i / tick_count
+            if t < -1e-9 or t > self._duration + 1e-9:
+                continue
+            t = max(0.0, min(self._duration, t))
             x = self._x_for_time(t)
             painter.setPen(QPen(QColor(255, 255, 255, 35), 1))
             painter.drawLine(QPointF(x, track.top()), QPointF(x, track.bottom()))
@@ -464,6 +479,18 @@ class CutTimelineWidget(QWidget):
         seg = self._segments[self._selected]
         return self._x_for_time(seg.start), self._x_for_time(seg.end)
 
+    def event(self, event) -> bool:  # noqa: N802
+        try:
+            if event.type() == QEvent.Type.NativeGesture:
+                if event.gestureType() == Qt.NativeGestureType.ZoomNativeGesture:
+                    factor = max(0.5, min(2.0, 1.0 + float(event.value())))
+                    self._apply_zoom_factor(factor)
+                    event.accept()
+                    return True
+        except Exception:
+            pass
+        return super().event(event)
+
     def wheelEvent(self, event) -> None:  # noqa: N802
         delta_y = event.angleDelta().y()
         delta_x = event.angleDelta().x()
@@ -473,37 +500,26 @@ class CutTimelineWidget(QWidget):
         if shift or (delta_y == 0 and delta_x != 0):
             amount = delta_x if delta_x != 0 else delta_y
             direction = -1.0 if amount > 0 else 1.0
-            self.set_view_start(
-                self._view_start + direction * self.visible_duration() * 0.15
+            target = max(
+                0.0,
+                min(
+                    self._duration,
+                    self._playhead + direction * self.visible_duration() * 0.15,
+                ),
             )
+            if abs(target - self._playhead) > 1e-9:
+                self.playhead_changed.emit(target)
             event.accept()
             return
         factor = 1.25 if delta_y > 0 else 1.0 / 1.25
-        new_zoom = max(self._min_zoom, min(self._max_zoom, self._zoom * factor))
-        if abs(new_zoom - self._zoom) < 1e-6:
-            event.accept()
-            return
-        track = self._track_rect()
-        pos = event.position()
-        ratio = 0.5
-        if track.width() > 0:
-            ratio = max(0.0, min(1.0, (pos.x() - track.left()) / track.width()))
-        anchor_time = self._view_start + ratio * self.visible_duration()
-        self._zoom = new_zoom
-        if self._zoom <= self._min_zoom + 1e-6:
-            self._view_start = 0.0
-        else:
-            vis = self.visible_duration()
-            self._view_start = self._clamp_view_start(anchor_time - ratio * vis)
-        self.update()
-        self.view_changed.emit()
+        self._apply_zoom_factor(factor)
         event.accept()
 
     def mousePressEvent(self, event) -> None:  # noqa: N802
         if event.button() == Qt.MouseButton.MiddleButton:
             self._panning = True
             self._pan_start_x = float(event.position().x())
-            self._pan_start_view = self._view_start
+            self._pan_start_playhead = self._playhead
             event.accept()
             return
         if event.button() != Qt.MouseButton.LeftButton:
@@ -531,6 +547,8 @@ class CutTimelineWidget(QWidget):
         if idx is not None:
             self.segment_selected.emit(idx)
         self._drag_mode = "scrub"
+        self._scrub_start_x = float(pos.x())
+        self._scrub_start_playhead = t
         self.playhead_changed.emit(t)
         event.accept()
 
@@ -540,9 +558,10 @@ class CutTimelineWidget(QWidget):
             track = self._track_rect()
             if track.width() > 0:
                 dx = float(pos.x()) - self._pan_start_x
-                self.set_view_start(
-                    self._pan_start_view - dx * self.visible_duration() / track.width()
-                )
+                target = self._pan_start_playhead - dx * self.visible_duration() / track.width()
+                target = max(0.0, min(self._duration, target))
+                if abs(target - self._playhead) > 1e-9:
+                    self.playhead_changed.emit(target)
             event.accept()
             return
         if self._drag_mode in ("trim_start", "trim_end") and 0 <= self._trim_index < len(self._segments):
@@ -551,17 +570,20 @@ class CutTimelineWidget(QWidget):
             if self._drag_mode == "trim_start":
                 new_start = min(max(0.0, t), max(0.0, seg.end - MIN_SEGMENT_DURATION))
                 new_end = seg.end
-                self.playhead_changed.emit(new_start)
             else:
                 new_start = seg.start
                 new_end = max(min(self._duration, t), min(self._duration, seg.start + MIN_SEGMENT_DURATION))
-                self.playhead_changed.emit(new_end)
             self.segment_trimmed.emit(self._trim_index, new_start, new_end)
             event.accept()
             return
         if self._drag_mode == "scrub":
-            t = self._time_for_x(pos.x())
-            self.playhead_changed.emit(t)
+            track = self._track_rect()
+            target = self._scrub_start_playhead
+            if track.width() > 0:
+                dx = float(pos.x()) - self._scrub_start_x
+                target += dx * self.visible_duration() / track.width()
+            target = max(0.0, min(self._duration, target))
+            self.playhead_changed.emit(target)
             event.accept()
             return
         super().mouseMoveEvent(event)
@@ -823,11 +845,11 @@ class CutDialog(QDialog):
         self._stack.setCurrentWidget(self._editor_page)
         self._hint_label.setText(
             trs(
-                "Click or drag on the timeline to move the playhead. "
+                "The playhead stays centered. Click or drag on the timeline to scrub. "
                 "Click a segment to select it, drag its edges to trim. "
                 "J/K/L: shuttle, K+L / K+J: step one frame, B: split, "
                 "X: delete/restore segment. "
-                "Scroll to zoom; Shift+scroll or middle-drag to pan."
+                "Scroll or pinch to zoom; Shift+scroll, middle-drag or scrollbar to scrub."
             )
         )
         self._export_button.setEnabled(True)
@@ -1061,12 +1083,13 @@ class CutDialog(QDialog):
         self._syncing_timeline_scroll = True
         try:
             vis = self._timeline.visible_duration()
-            max_start = max(0.0, self._duration - vis)
-            max_val = int(round(max_start * 1000.0))
+            max_val = max(0, int(round(self._duration * 1000.0)))
             self._timeline_scroll.setRange(0, max_val)
             self._timeline_scroll.setPageStep(max(1, int(round(vis * 1000.0))))
-            self._timeline_scroll.setSingleStep(max(1, int(round(vis * 50.0))))
-            self._timeline_scroll.setValue(int(round(self._timeline.view_start() * 1000.0)))
+            self._timeline_scroll.setSingleStep(100)
+            self._timeline_scroll.setValue(
+                int(round(self._timeline.playhead * 1000.0))
+            )
             self._timeline_scroll.setEnabled(max_val > 0)
         finally:
             self._syncing_timeline_scroll = False
@@ -1075,7 +1098,9 @@ class CutDialog(QDialog):
         if getattr(self, "_syncing_timeline_scroll", False):
             return
         if hasattr(self, "_timeline"):
-            self._timeline.set_view_start(value / 1000.0, emit=False)
+            self._shuttle_stop()
+            self._clear_restore_state()
+            self._set_playhead(value / 1000.0, request_frame=True)
 
     # -- refresh helpers ----------------------------------------------------
     def _refresh_all(
@@ -1124,6 +1149,10 @@ class CutDialog(QDialog):
             self._timeline.set_playhead(t)
         if hasattr(self, "_playhead_label"):
             self._update_playhead_label()
+        if hasattr(self, "_timeline_scroll"):
+            self._update_timeline_scrollbar()
+        if hasattr(self, "_thumb_timer"):
+            self._thumb_timer.start()
         if request_frame and self.has_frame:
             self._schedule_frame(t)
 
@@ -1172,11 +1201,11 @@ class CutDialog(QDialog):
         self._refresh_all(select_index=new_idx, move_playhead=False)
         self._hint_label.setText(
             trs(
-                "Click or drag on the timeline to move the playhead. "
+                "The playhead stays centered. Click or drag on the timeline to scrub. "
                 "Click a segment to select it, drag its edges to trim. "
                 "J/K/L: shuttle, K+L / K+J: step one frame, B: split, "
                 "X: delete/restore segment. "
-                "Scroll to zoom; Shift+scroll or middle-drag to pan."
+                "Scroll or pinch to zoom; Shift+scroll, middle-drag or scrollbar to scrub."
             )
         )
 
