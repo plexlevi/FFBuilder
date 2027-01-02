@@ -53,6 +53,13 @@ class RunFlowMixin:
     _FFMPEG_LOG_CAP = 200_000      # characters kept in memory / conversion log
 
     def _start_command(self, command: str) -> None:
+        run_input = extract_command_input_path(command)
+        run_output = extract_command_output_path(command)
+        self._active_run_io = {
+            "input_path": run_input,
+            "output_path": run_output,
+            "label": Path(run_input).name if run_input else "",
+        }
         launch = resolve_process_launch(command, self._ffmpeg_bin)
         if launch.get("error"):
             QMessageBox.critical(self, trs("Command error"), str(launch["error"]))
@@ -739,10 +746,7 @@ class RunFlowMixin:
             return True
         if bool(getattr(self, "_queue_pending_start", False)):
             return True
-        return any(
-            getattr(item, "status", "") in ("Waiting", "Deferred")
-            for item in (getattr(self, "_queue_items", None) or [])
-        )
+        return bool(getattr(self, "_queue_auto_start_scheduled", False))
 
     def _delete_original_now(self, entry: dict) -> tuple[str, str]:
         validated = self._valid_original_delete_paths(
@@ -866,6 +870,8 @@ class RunFlowMixin:
         # Stop the periodic progress update timer
         self._progress_timer.stop()
         
+        active_io = dict(getattr(self, "_active_run_io", {}) or {})
+        self._active_run_io = {}
         queue_item = self._queue_active_item
         self._queue_active_item = None
         self._run_active_filename = ""
@@ -879,9 +885,16 @@ class RunFlowMixin:
                 delete_failures = self._delete_concat_originals(queue_item)
                 if not had_concat_delete:
                     self._queue_original_delete_if_needed(
-                        queue_item.input_path,
-                        self._queue_actual_output_path(queue_item),
-                        queue_item.label,
+                        str(
+                            getattr(queue_item, "input_path", "")
+                            or active_io.get("input_path", "")
+                        ),
+                        self._queue_actual_output_path(queue_item)
+                        or str(active_io.get("output_path", "") or ""),
+                        str(
+                            getattr(queue_item, "label", "")
+                            or active_io.get("label", "")
+                        ),
                     )
             _q_status = "success" if exit_code == 0 else ("stopped" if self._user_stopped else "error")
             self.append_conversion_log(queue_item.input_path, queue_item.output_path, _q_status, exit_code, self._ffmpeg_full_log)
@@ -907,8 +920,15 @@ class RunFlowMixin:
             return
 
         _r_status = "success" if exit_code == 0 else ("stopped" if self._user_stopped else "error")
-        _r_input = str(self.current_file_info.get("path", "") or "")
-        _r_output = self.output_path_line.text().strip()
+        _r_input = str(
+            active_io.get("input_path", "")
+            or self.current_file_info.get("path", "")
+            or ""
+        )
+        _r_output = (
+            str(active_io.get("output_path", "") or "").strip()
+            or self.output_path_line.text().strip()
+        )
         self.append_conversion_log(_r_input, _r_output, _r_status, exit_code, self._ffmpeg_full_log)
 
         pending_queue_start = bool(self._queue_pending_start)
@@ -935,6 +955,8 @@ class RunFlowMixin:
             self._stderr_buffer,
         )
         self._queue_pending_start = bool(finish_result["queue_pending_start"])
+        if pending_queue_start:
+            self._queue_auto_start_scheduled = True
         self._set_status(str(finish_result["status_text"]), int(finish_result["timeout_ms"]))
         apply_finish_result_to_progress_bar(self.run_progress, finish_result)
         if finish_result.get("play_sound"):
@@ -943,13 +965,15 @@ class RunFlowMixin:
         self._sync_easy_after_run_state()
         if exit_code == 0 and not self._user_stopped:
             delete_output = (
-                extract_command_output_path(self.command_preview.toPlainText())
+                str(active_io.get("output_path", "") or "").strip()
+                or extract_command_output_path(self.command_preview.toPlainText())
                 or _r_output
             )
             self._queue_original_delete_if_needed(
                 _r_input,
                 delete_output,
-                Path(_r_input).name if _r_input else "",
+                str(active_io.get("label", "") or "")
+                or (Path(_r_input).name if _r_input else ""),
             )
         QTimer.singleShot(0, self._maybe_process_pending_delete_prompts)
         if schedule_next_queue_start(

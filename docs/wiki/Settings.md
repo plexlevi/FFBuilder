@@ -31,7 +31,7 @@ Open the Settings dialog with the **Settings** button in the top bar, **File →
 ## Queue
 
 - **Start queue automatically when a conversion is running** (default: on) — if a single conversion is running and you add files to the queue, the queue starts when the current conversion completes.
-- **Delete original after conversion** (default: off) — after each successful conversion, FFBuilder asks **Delete original file?** with **Yes** / **No**. The converted output is checked first and only a valid, different output allows deleting the source. If multiple conversions finish (e.g. a queue run), confirmations are stacked and processed one after another after the queue becomes idle; each can be answered individually, and when more completed conversions are waiting the dialog also shows **Yes to all** / **No to all** at the bottom. Deleted source files are also removed from the loaded file list. Failed conversions never offer deletion. Settings key: `delete_original_after_conversion`.
+- **Delete original after conversion** (default: off) — after **every** successful conversion (direct **Run** and queue/Easy conversions alike), FFBuilder asks **Delete original file?** with **Yes** / **No**. The converted output is checked first and only a valid, different output allows deleting the source. If multiple conversions finish (e.g. a queue run), confirmations are stacked and processed one after another after the queue becomes idle; each can be answered individually, and when more completed conversions are waiting the dialog also shows **Yes to all** / **No to all** at the bottom. Deleted source files are also removed from the loaded file list. Failed conversions never offer deletion. Settings key: `delete_original_after_conversion`.
 
 ## Sound notification
 

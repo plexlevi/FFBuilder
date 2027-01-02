@@ -691,8 +691,10 @@ class QueueFlowMixin:
             return
         if is_process_running(self._process):
             self._queue_pending_start = True
+            self._queue_auto_start_scheduled = True
             self._set_status(trs("⏳ Queue will start after conversion..."), 6000)
             return
+        self._queue_auto_start_scheduled = False
         self._queue_overwrite_approved.clear()
         for item in self._queue_items:
             if item.status == "Deferred":
@@ -721,6 +723,7 @@ class QueueFlowMixin:
     def _start_next_queue_item(self) -> None:
         if is_process_running(self._process):
             return
+        self._queue_auto_start_scheduled = False
 
         while True:
             next_item = get_next_waiting_queue_item(self._queue_items)

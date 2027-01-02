@@ -130,6 +130,8 @@ class MainWindow(
         self._queue_pending_start: bool = False
         self._pending_original_deletions: list[dict] = []
         self._delete_prompt_active: bool = False
+        self._queue_auto_start_scheduled: bool = False
+        self._active_run_io: dict = {}
         self._pending_metadata_paths: set[str] = set()
         self._file_thumbnails: dict[str, object] = {}
         self._pending_thumbnail_paths: set[str] = set()
