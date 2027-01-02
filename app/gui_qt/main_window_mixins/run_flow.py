@@ -245,6 +245,20 @@ class RunFlowMixin:
             return
         audio_raw = str(self.current_file_info.get("audio", "") or "").strip()
         has_audio = bool(audio_raw) and "no audio" not in audio_raw.lower()
+        fps = 30.0
+        raw_fps = str(self.current_file_info.get("fps", "") or "").strip()
+        if raw_fps:
+            token = raw_fps.lower().replace("fps", "").strip().split()[0]
+            try:
+                if "/" in token:
+                    num, den = token.split("/", 1)
+                    fps = float(num) / float(den)
+                else:
+                    fps = float(token)
+            except (ValueError, ZeroDivisionError):
+                fps = 30.0
+            if fps <= 0:
+                fps = 30.0
 
         from app.gui_qt.dialogs.cut_dialog import CutDialog
 
@@ -253,6 +267,7 @@ class RunFlowMixin:
             ffmpeg_bin=ffmpeg_bin,
             duration_seconds=duration,
             has_audio=has_audio,
+            fps=fps,
             parent=self,
         )
         if dlg.exec() == QDialog.DialogCode.Accepted:

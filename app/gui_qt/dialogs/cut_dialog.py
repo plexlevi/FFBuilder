@@ -6,17 +6,20 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QPointF, QRectF, QRunnable, Qt, QThreadPool, QTimer, Signal
-from PySide6.QtGui import (
-    QColor,
-    QImage,
-    QKeySequence,
-    QPainter,
-    QPainterPath,
-    QPen,
-    QShortcut,
+from PySide6.QtCore import (
+    QEvent,
+    QObject,
+    QPointF,
+    QRectF,
+    QRunnable,
+    Qt,
+    QThreadPool,
+    QTimer,
+    Signal,
 )
+from PySide6.QtGui import QColor, QImage, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (
+    QApplication,
     QCheckBox,
     QDialog,
     QHBoxLayout,
@@ -699,6 +702,7 @@ class CutDialog(QDialog):
         *,
         duration_seconds: float = 0.0,
         has_audio: bool = True,
+        fps: float = 30.0,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
@@ -710,6 +714,11 @@ class CutDialog(QDialog):
         self._ffmpeg_bin = str(ffmpeg_bin or "")
         self._duration = max(0.01, float(duration_seconds or 0.01))
         self._has_audio = bool(has_audio)
+        try:
+            self._fps = max(1.0, float(fps or 30.0))
+        except (TypeError, ValueError):
+            self._fps = 30.0
+        self._k_held = False
         self._segments: list[CutSegment] = [CutSegment(0.0, self._duration)]
         self._selected = 0
         self._playhead = 0.0
@@ -743,7 +752,6 @@ class CutDialog(QDialog):
         self._shuttle_timer.timeout.connect(self._on_shuttle_tick)
         self._last_deleted_segment: tuple[int, CutSegment] | None = None
         self._restore_ready = False
-        self._shortcuts: list[QShortcut] = []
 
         self._build_shell_ui()
         self._install_shortcuts()
@@ -776,9 +784,16 @@ class CutDialog(QDialog):
 
     def done(self, result: int) -> None:
         self._cancelled = True
+        self._k_held = False
         self._seek_timer.stop()
         self._thumb_timer.stop()
         self._shuttle_timer.stop()
+        app = QApplication.instance()
+        if app is not None:
+            try:
+                app.removeEventFilter(self)
+            except Exception:
+                pass
         super().done(result)
 
     # -- loading ------------------------------------------------------------
@@ -810,7 +825,8 @@ class CutDialog(QDialog):
             trs(
                 "Click or drag on the timeline to move the playhead. "
                 "Click a segment to select it, drag its edges to trim. "
-                "J/K/L: shuttle, B: split, X: delete/restore segment. "
+                "J/K/L: shuttle, K+L / K+J: step one frame, B: split, "
+                "X: delete/restore segment. "
                 "Scroll to zoom; Shift+scroll or middle-drag to pan."
             )
         )
@@ -1158,7 +1174,8 @@ class CutDialog(QDialog):
             trs(
                 "Click or drag on the timeline to move the playhead. "
                 "Click a segment to select it, drag its edges to trim. "
-                "J/K/L: shuttle, B: split, X: delete/restore segment. "
+                "J/K/L: shuttle, K+L / K+J: step one frame, B: split, "
+                "X: delete/restore segment. "
                 "Scroll to zoom; Shift+scroll or middle-drag to pan."
             )
         )
@@ -1208,23 +1225,95 @@ class CutDialog(QDialog):
 
     # -- keyboard shortcuts / shuttle -------------------------------------
     def _install_shortcuts(self) -> None:
-        shortcuts = (
-            ("J", self._shuttle_reverse),
-            ("K", self._shuttle_stop),
-            ("L", self._shuttle_forward),
-            ("B", self._shortcut_split),
-            ("X", self._toggle_delete_restore_selected_segment),
-        )
-        for key, callback in shortcuts:
-            shortcut = QShortcut(QKeySequence(key), self)
-            shortcut.setContext(Qt.ShortcutContext.WindowShortcut)
-            shortcut.activated.connect(callback)
-            self._shortcuts.append(shortcut)
+        app = QApplication.instance()
+        if app is not None:
+            app.installEventFilter(self)
+
+    def eventFilter(self, watched, event) -> bool:  # noqa: N802
+        try:
+            if not self.isVisible():
+                return super().eventFilter(watched, event)
+            etype = event.type()
+            if etype not in (QEvent.Type.KeyPress, QEvent.Type.KeyRelease):
+                return super().eventFilter(watched, event)
+            if not self.has_frame or not hasattr(self, "_timeline"):
+                return super().eventFilter(watched, event)
+            key = event.key()
+            if key not in (
+                Qt.Key.Key_J,
+                Qt.Key.Key_K,
+                Qt.Key.Key_L,
+                Qt.Key.Key_B,
+                Qt.Key.Key_X,
+            ):
+                return super().eventFilter(watched, event)
+            modifiers = event.modifiers()
+            if modifiers & (
+                Qt.KeyboardModifier.ControlModifier
+                | Qt.KeyboardModifier.AltModifier
+                | Qt.KeyboardModifier.MetaModifier
+            ):
+                return super().eventFilter(watched, event)
+            if etype == QEvent.Type.KeyRelease:
+                if key == Qt.Key.Key_K:
+                    if not event.isAutoRepeat():
+                        self._k_held = False
+                    event.accept()
+                    return True
+                return super().eventFilter(watched, event)
+            # KeyPress
+            if event.isAutoRepeat():
+                event.accept()
+                return True
+            if key == Qt.Key.Key_K:
+                self._k_held = True
+                self._shuttle_stop()
+                event.accept()
+                return True
+            if key == Qt.Key.Key_L:
+                if self._k_held:
+                    self._step_frame(1)
+                else:
+                    self._shuttle_forward()
+                event.accept()
+                return True
+            if key == Qt.Key.Key_J:
+                if self._k_held:
+                    self._step_frame(-1)
+                else:
+                    self._shuttle_reverse()
+                event.accept()
+                return True
+            if key == Qt.Key.Key_B:
+                self._shortcut_split()
+                event.accept()
+                return True
+            if key == Qt.Key.Key_X:
+                self._toggle_delete_restore_selected_segment()
+                event.accept()
+                return True
+        except Exception:
+            pass
+        return super().eventFilter(watched, event)
 
     def _shortcut_split(self) -> None:
         if not self.has_frame or not hasattr(self, "_timeline"):
             return
         self._split_at_playhead()
+
+    def _step_frame(self, direction: int) -> None:
+        if not self.has_frame or not hasattr(self, "_timeline"):
+            return
+        self._shuttle_stop()
+        self._clear_restore_state()
+        frame_duration = 1.0 / max(1.0, self._fps)
+        target = max(
+            0.0,
+            min(self._duration, self._playhead + int(direction) * frame_duration),
+        )
+        if abs(target - self._playhead) < 1e-9:
+            return
+        self._set_playhead(target, request_frame=True)
 
     def _shuttle_forward(self) -> None:
         if not self.has_frame or not hasattr(self, "_timeline"):
